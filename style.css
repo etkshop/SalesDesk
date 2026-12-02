@@ -48,3 +48,4 @@ body:has(#compose[open]) .mailTools{visibility:hidden;pointer-events:none}
 #sendOptions{position:fixed;max-width:calc(100vw - 16px);min-width:220px;padding:5px}
 #sendOptions button{border:0;background:transparent;text-align:left;width:100%;padding:9px 12px}
 #sendOptions button:hover{background:var(--selected)}
+.mailContext{position:fixed;z-index:9999;display:grid;gap:3px;padding:6px;border:1px solid #8886;border-radius:8px;background:var(--panel,#eee);box-shadow:0 6px 24px #0003}.mailContext button{text-align:left}.dropTarget{outline:2px solid #a48adf!important;background:#a48adf33!important}.mailFlags{color:#947ac9}html[data-theme=dark] .mailContext{background:#24252c}
