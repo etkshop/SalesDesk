@@ -55,3 +55,14 @@ body:has(#compose[open]) .mailTools{visibility:hidden;pointer-events:none}
 @media(max-width:850px){.invoiceRows,.invoiceDetail{flex:1;min-height:0}}
 
 .attachmentRow{padding:0;gap:0;overflow:hidden}.attachmentOpen{display:flex;align-items:center;gap:10px;flex:1;min-width:0;text-align:left;border:0;border-radius:0;background:transparent;padding:9px 10px}.attachmentSave{display:flex;align-items:center;justify-content:center;align-self:stretch;flex:0 0 42px;border:0;border-left:1px solid var(--line);border-radius:0;background:transparent}.attachmentOpen:hover,.attachmentSave:hover{background:var(--selected)}.attachmentOpen:focus-visible,.attachmentSave:focus-visible{outline-offset:-3px}
+
+/* 0.4.8: neutral high-contrast palette */
+:root{--bg:#ffffff;--panel:#f3f4f6;--bubble:#ffffff;--out:#edf1f8;--line:#dce0e5;--text:#20242c;--muted:#626975;--accent:#5265b5;--selected:#e7ebf5;--hover:#e9ecf0;--sidebar:#f3f4f6;--success:#16734f;--warning:#95600b;--danger:#b52f35}
+:root[data-theme=dark]{--bg:#181a1e;--panel:#202226;--bubble:#181a1e;--out:#263040;--line:#353941;--text:#e9ebef;--muted:#a9afb9;--accent:#5265b5;--selected:#30394c;--hover:#292d34;--sidebar:#111317;--success:#70c9a0;--warning:#edbd70;--danger:#f28b8b}
+aside{background:var(--sidebar)}aside>button.primary{background:var(--accent)}
+.message:hover:not(.active){background:var(--hover)}.message.active{background:var(--selected)}
+.hint,.paid{color:var(--success)}.warning{color:var(--warning)}.mailFlags{color:var(--muted)}
+.dropTarget{outline:2px solid var(--accent)!important;background:var(--selected)!important}
+html[data-theme=dark] .mailContext{background:var(--panel)}
+:root[data-theme=dark] .navIcons button.active,:root[data-theme=dark] .navIcons #due,:root[data-theme=dark] .message.unseen strong:before{color:#a7b8ff}
+.windows body{font-size:15px}.windows .message strong{font-size:14px}.windows .message .preview{font-size:13px}.windows .message small{font-size:12px}.windows .body{font-size:15px;line-height:1.6}.windows .htmlbody table{font-size:14px}
