@@ -1,0 +1,53 @@
+{
+  "name": "salesdesk",
+  "version": "0.4.4",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis --x64 --publish never"
+  },
+  "dependencies": {
+    "imapflow": "^1.0.181",
+    "mailparser": "^3.7.2",
+    "nodemailer": "^6.10.0"
+  },
+  "description": "SalesDesk desktop mail and CRM",
+  "author": "SalesDesk",
+  "productName": "SalesDesk",
+  "devDependencies": {
+    "electron": "37.0.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "ru.salesdesk.desktop",
+    "productName": "SalesDesk",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "*.js",
+      "*.html",
+      "*.css",
+      "prices.json",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "SalesDesk-${version}-Windows-${arch}-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+settings.json
+ai-key
+*.sqlite*
+cache-v2.json*
+ai-ledger.json
+.DS_Store

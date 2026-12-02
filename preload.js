@@ -1,0 +1,1 @@
+const {contextBridge,ipcRenderer}=require('electron');contextBridge.exposeInMainWorld('api',{call:(n,...a)=>{if(!['settings','save','folders','messages','read','attachment','pick','send','move','cacheGet','cachePut','inspect','aiKey','analyze','catalog','usage','searchMail','backup'].includes(n))throw Error('Invalid action');return ipcRenderer.invoke(n,...a)}});

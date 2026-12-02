@@ -1,0 +1,36 @@
+name: Build SalesDesk Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path . -Filter *.js | ForEach-Object { node --check $_.FullName; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+      - name: Check Electron SQLite runtime
+        shell: pwsh
+        run: |
+          node -e "const r=require('node:child_process').spawnSync(require('electron'),['scripts/check-sqlite.cjs'],{env:{...process.env,ELECTRON_RUN_AS_NODE:'1'},stdio:'inherit'});process.exit(r.status===0?0:1)"
+      - name: Build Windows installer
+        run: npm run build:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SalesDesk-Windows-x64
+          path: dist/*-Setup.exe
+          if-no-files-found: error
+          retention-days: 14
