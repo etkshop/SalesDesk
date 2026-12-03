@@ -1,7 +1,7 @@
 const {app,BrowserWindow,ipcMain,safeStorage,dialog,Menu,shell}=require('electron');const fs=require('fs');const path=require('path');const {ImapFlow}=require('imapflow');const {simpleParser}=require('mailparser');const nodemailer=require('nodemailer');
-const {AsyncLocalStorage}=require('node:async_hooks');const accountContext=new AsyncLocalStorage();const account=()=>accountContext.getStore()||'sales';const secondary=()=>account()==='mail';const profileDir=()=>app.getPath('userData')+(secondary()?'-mail-only':'');let win; const defaults={aiUrl:"https://api.provod.ai/v1/chat/completions",aiModel:"gpt-5-nano",aiPro:"gpt-5-mini",ecoIn:4000,ecoOut:1000,proIn:12000,proOut:3000,dayLimit:5,monthLimit:100,remindDays:3,senderName:"Шевченко Александр",personalFolder:"Шевченко",doneFolder:"Завершено",excluded:"Ордера",regions:"Санкт-Петербург\nЛенинградская область\nКрасноярский край\nСвердловская область\nХМАО\nКрым\nКировская область",interval:60,highlight:true}; const file=()=>path.join(profileDir(),'settings.json');
+const {AsyncLocalStorage}=require('node:async_hooks');const accountContext=new AsyncLocalStorage();const account=()=>accountContext.getStore()||'sales';const secondary=()=>account()==='mail';const profileDir=()=>app.getPath('userData')+(secondary()?'-mail-only':'');let win; const defaults={aiUrl:"https://api.provod.ai/v1/chat/completions",aiModel:"gpt-5-nano",aiPro:"gpt-5-mini",ecoIn:4000,ecoOut:1000,proIn:12000,proOut:3000,dayLimit:5,monthLimit:100,remindDays:3,senderName:"Шевченко Александр",personalFolder:"Шевченко",doneFolder:"Завершено",excluded:"Ордера",regions:"Санкт-Петербург\nЛенинградская область\nКрасноярский край\nСвердловская область\nХМАО\nКрым\nКировская область",interval:60,highlight:true,aiClassify:true}; const file=()=>path.join(profileDir(),'settings.json');
 function settings(){try{let s=JSON.parse(fs.readFileSync(file()));try{s.password=safeStorage.decryptString(Buffer.from(s.secret,'base64'))}catch{s.password='';s.credentialsError=true}delete s.secret;return {...defaults,...s}}catch{return secondary()?{...defaults,senderName:'',personalFolder:'',doneFolder:'',imap:'imap.mail.ru',ip:993,itls:true,smtp:'smtp.mail.ru',sp:465,stls:true,days:14}: {...defaults}}}
-async function imap(fn){let s=settings();if(!s.password)throw Error('Введите пароль почты в настройках: сохраненный пароль недоступен');let c=new ImapFlow({host:s.imap,port:Number(s.ip),secure:s.itls,auth:{user:s.user,pass:s.password},logger:false});c.on('error',e=>console.warn('IMAP:',e.code||e.message));try{await c.connect();return await fn(c)}finally{await c.logout().catch(()=>{});c.close()}}
+function imap(fn){return new Promise((resolve,reject)=>{let s=settings();if(!s.password)return reject(Error('Введите пароль почты в настройках: сохраненный пароль недоступен'));let c=new ImapFlow({host:s.imap,port:Number(s.ip),secure:s.itls,auth:{user:s.user,pass:s.password},logger:false,connectionTimeout:20000,greetingTimeout:15000,socketTimeout:60000});c.on('error',e=>console.warn('IMAP:',e.code||e.message));let settle=false;const finish=(err,val)=>{if(settle)return;settle=true;clearTimeout(timer);Promise.resolve(c.logout().catch(()=>{})).catch(()=>{}).finally(()=>{try{c.close()}catch{}});err?reject(err):resolve(val)};const timer=setTimeout(()=>finish(Error('IMAP таймаут')),90000);(async()=>{try{await c.connect();let r=await fn(c);finish(null,r)}catch(e){finish(e)}})()})}
 const handle=(n,f)=>ipcMain.handle(n,async(e,id,...a)=>{if(!['sales','mail'].includes(id))return {error:'Неизвестный аккаунт'};return accountContext.run(id,async()=>{try{return {data:await f(...a)}}catch(e){return {error:e.message}}})});
 const cacheFile=()=>path.join(profileDir(),'cache-v2.json');
 function cache(){try{return JSON.parse(safeStorage.decryptString(fs.readFileSync(cacheFile())))}catch{return {}}}
@@ -36,7 +36,7 @@ handle('inspect',inspectInvoices);
 const aiFile=()=>path.join(profileDir(),'ai-key');
 handle('aiKey',k=>{if(k){if(!safeStorage.isEncryptionAvailable())throw Error('Шифрование недоступно');fs.writeFileSync(aiFile(),safeStorage.encryptString(k),{mode:0o600})}return true});
 const crypto=require('crypto');const ledgerPath=()=>path.join(profileDir(),'ai-ledger.json');
-function ledger(){try{return JSON.parse(safeStorage.decryptString(fs.readFileSync(ledgerPath())))}catch(e){if(e.code==='ENOENT')return {entries:[],cache:{}};throw e}}
+function ledger(){try{return JSON.parse(safeStorage.decryptString(fs.readFileSync(ledgerPath())))}catch(e){if(e.code!=='ENOENT')console.warn('AI ledger:',e.message);return {entries:[],cache:{}}}}
 function saveLedger(l){let p=ledgerPath();fs.writeFileSync(p+'.tmp',safeStorage.encryptString(JSON.stringify(l)),{mode:0o600});fs.renameSync(p+'.tmp',p)}
 const prices=require('./prices.json');let catalogPrices={...prices};
 function apiKey(){return safeStorage.decryptString(fs.readFileSync(aiFile()))}
@@ -128,5 +128,65 @@ handle('processInvoiceWithCustomization', (invoiceText) => {
   } catch (error) {
     console.error('Ошибка обработки инвойса с настройками:', error);
     return null;
+  }
+});
+
+// Лёгкая фоновая классификация контакта по выжимке локального парсера (без истории переписки).
+function aiJson(text) {
+  let t = String(text || '').trim();
+  let a = t.indexOf('{');
+  let b = t.lastIndexOf('}');
+  if (a < 0 || b < 0) return null;
+  try { return JSON.parse(t.slice(a, b + 1)); } catch { return null; }
+}
+handle('aiClassifyContact', async (digest) => {
+  if (aiBusy) return { skip: true, reason: 'AI занят' };
+  let s = settings();
+  if (!s.aiUrl || !s.aiModel) return { skip: true, reason: 'AI не настроен' };
+  if (!fs.existsSync(aiFile())) return { skip: true, reason: 'Нет ключа AI' };
+  let price = catalogPrices[s.aiModel];
+  if (!price) return { skip: true, reason: 'Нет тарифа модели' };
+  let url;
+  try { url = new URL(s.aiUrl); } catch { return { skip: true, reason: 'Некорректный URL AI' }; }
+  if (url.origin !== 'https://api.provod.ai' || url.pathname !== '/v1/chat/completions') return { skip: true, reason: 'Нужен API Provod.ai' };
+  aiBusy = true;
+  try {
+    const out = 300, limit = 2000;
+    const system = 'Ты помощник B2B. По КРАТКОЙ выжимке письма определи организацию-отправителя. Ответь СТРОГО одним JSON без пояснений: {"region":"субъект РФ или пустая строка","company":"название организации или пустая строка","inn":"ИНН 10 или 12 цифр или пустая строка","isClient":true|false,"confidence":0..1}. Регион указывай только если он явно следует из адреса или названия. Не выдумывай ИНН.';
+    let text = typeof digest === 'string' ? digest : JSON.stringify(digest || {});
+    if (Buffer.byteLength(text, 'utf8') > limit) text = text.slice(0, limit);
+    const payload = { model: s.aiModel, messages: [{ role: 'system', content: system }, { role: 'user', content: text }], max_completion_tokens: out, response_format: { type: 'json_object' } };
+    if (['gpt-5-nano', 'gpt-5-mini'].includes(s.aiModel)) payload.reasoning_effort = 'minimal';
+    const hash = crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+    const l = ledger();
+    if (l.cache[hash]) return aiJson(l.cache[hash]) || { skip: true, reason: 'Пустой кэш' };
+    const now = new Date();
+    const day = now.toLocaleDateString('sv-SE');
+    const month = day.slice(0, 7);
+    const cost = (limit * price[0] + out * price[1]) / 1e6;
+    for (const [prefix, cap] of [[day, s.dayLimit], [month, s.monthLimit]]) {
+      if (!Number.isFinite(Number(cap)) || l.entries.filter(e => e.day.startsWith(prefix)).reduce((a, e) => a + e.cost, 0) + cost > Number(cap)) return { skip: true, reason: 'Лимит расходов AI' };
+    }
+    const entry = { day, model: s.aiModel, cost, state: 'Классификация', time: Date.now() };
+    l.entries.push(entry);
+    saveLedger(l);
+    const r = await fetch(url, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30000), headers: { Authorization: 'Bearer ' + apiKey(), 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    if (!r.ok) throw Error('API HTTP ' + r.status);
+    const j = await r.json();
+    const u = j.usage;
+    if (Number.isFinite(u?.prompt_tokens) && Number.isFinite(u?.completion_tokens)) {
+      entry.input = u.prompt_tokens;
+      entry.output = u.completion_tokens;
+      entry.cost = (entry.input * price[0] + entry.output * price[1]) / 1e6;
+      entry.state = 'Классификация по токенам';
+    }
+    const result = j.choices?.[0]?.message?.content;
+    if (result) l.cache[hash] = result;
+    saveLedger(l);
+    return aiJson(result) || { skip: true, reason: 'Пустой ответ' };
+  } catch (error) {
+    return { skip: true, reason: error.message };
+  } finally {
+    aiBusy = false;
   }
 });

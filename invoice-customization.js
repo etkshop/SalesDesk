@@ -46,8 +46,7 @@ function injectTextIntoEmail(emailText, insertionText) {
 // Чтение списка правил из шифрованного кэша (database.js: load()/patch()).
 function getInvoiceCustomizations(dbInstance) {
   try {
-    const data = dbInstance.load() || {};
-    const list = data.invoiceCustomizations;
+    const list = dbInstance.record('invoiceCustomizations');
     return Array.isArray(list) ? list : [];
   } catch (error) {
     console.error('Ошибка получения настроек инвойсов:', error);
@@ -59,7 +58,7 @@ function getInvoiceCustomizations(dbInstance) {
 function saveInvoiceCustomizations(dbInstance, customizations) {
   try {
     const list = Array.isArray(customizations) ? customizations : [];
-    dbInstance.patch([[null, 'invoiceCustomizations', list, false]]);
+    dbInstance.setRecord('invoiceCustomizations', list);
     return true;
   } catch (error) {
     console.error('Ошибка сохранения настроек инвойсов:', error);

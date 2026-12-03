@@ -47,7 +47,10 @@ console.log('Тест 5 - объект счёта:', result5);
 
 // Тест 6: хранилище правил через мок базы данных (load/patch)
 const memory = {};
-const fakeDb = { load: () => ({ ...memory }), patch: (changes) => { for (const [g, k, v, remove] of changes) { if (remove) delete memory[k]; else memory[k] = v; } } };
+const fakeDb = {
+  record: (name) => (name in memory ? memory[name] : null),
+  setRecord: (name, value, remove) => { if (remove) delete memory[name]; else memory[name] = value; }
+};
 const rules = [ { id: 1, enabled: true, itemNames: 'реле', insertionText: 'A', attachmentFile: 'a.pdf' } ];
 console.log('Тест 6 - сохранение:', invoiceCustomization.saveInvoiceCustomizations(fakeDb, rules));
 console.log('Тест 6 - чтение:', JSON.stringify(invoiceCustomization.getInvoiceCustomizations(fakeDb)));
