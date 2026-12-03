@@ -40,4 +40,16 @@ const testSettings = [
 const result4 = invoiceCustomization.processInvoiceSettings(testInvoiceText, testSettings);
 console.log('Тест 4 - Обработка настроек инвойсов:', result4);
 
+// Тест 5: объект счёта (как из invoice.js) + многострочный список номенклатуры
+const invoiceObject = { number: '123', buyer: 'ООО Тест', inn: '1234567890', items: [ { code: 'УТ000003707', name: 'ВК49-160А У3 220В ЭТК' }, { code: 'X1', name: 'Реле РЭО-401' } ] };
+const result5 = invoiceCustomization.processInvoiceSettings(invoiceObject, [ { enabled: true, itemNames: 'Реле РЭО-401', insertionText: 'Нужен договор', attachmentFile: 'dogovor.pdf' } ]);
+console.log('Тест 5 - объект счёта:', result5);
+
+// Тест 6: хранилище правил через мок базы данных (load/patch)
+const memory = {};
+const fakeDb = { load: () => ({ ...memory }), patch: (changes) => { for (const [g, k, v, remove] of changes) { if (remove) delete memory[k]; else memory[k] = v; } } };
+const rules = [ { id: 1, enabled: true, itemNames: 'реле', insertionText: 'A', attachmentFile: 'a.pdf' } ];
+console.log('Тест 6 - сохранение:', invoiceCustomization.saveInvoiceCustomizations(fakeDb, rules));
+console.log('Тест 6 - чтение:', JSON.stringify(invoiceCustomization.getInvoiceCustomizations(fakeDb)));
+
 console.log('\nВсе тесты завершены успешно!');

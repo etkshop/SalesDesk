@@ -1,65 +1,65 @@
 // invoice-customization.js
-const crypto = require('crypto');
+// Правила для счетов: если в счёте встречается номенклатура из списка,
+// в письмо добавляется заданный текст и прикрепляется выбранный файл.
 
-// Проверка наличия номенклатуры в счете
-function checkInvoiceItems(invoiceText, itemNames) {
-  if (!itemNames || !invoiceText) return false;
-  
-  const items = itemNames.split(',').map(item => item.trim().toLowerCase());
-  const lowerText = invoiceText.toLowerCase();
-  
-  for (const item of items) {
-    if (lowerText.includes(item.toLowerCase())) {
-      return true;
-    }
-  }
-  return false;
+// Разбор списка номенклатуры: по строке, запятой или точке с запятой.
+function normalizeList(value) {
+  return String(value || '')
+    .split(/[\n,;]+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
 }
 
-// Вставка текста в письмо
-function injectTextIntoEmail(emailText, insertionText) {
-  if (!insertionText) return emailText;
-  return emailText + '\n\n' + insertionText;
+// Поисковый текст счёта: принимает либо строку, либо объект счёта (invoice.js parse).
+function invoiceSearchText(invoice) {
+  if (!invoice) return '';
+  if (typeof invoice === 'string') return invoice;
+  const parts = [invoice.number, invoice.buyer, invoice.inn];
+  for (const item of invoice.items || []) parts.push(item.code, item.name);
+  return parts.filter(Boolean).join('\n');
 }
 
-// Обработка настроек инвойсов
-function processInvoiceSettings(invoiceText, settingsList) {
-  if (!settingsList || !Array.isArray(settingsList)) return null;
-  
+// Проверка: встречается ли в счёте хоть одна позиция из списка.
+function checkInvoiceItems(invoice, itemNames) {
+  const haystack = invoiceSearchText(invoice).toLowerCase();
+  if (!haystack) return false;
+  return normalizeList(itemNames).some((needle) => haystack.includes(needle.toLowerCase()));
+}
+
+// Подбор правила по счёту. Возвращает { insertText, attachmentFile } или null.
+function processInvoiceSettings(invoice, settingsList) {
+  if (!Array.isArray(settingsList)) return null;
   for (const setting of settingsList) {
-    if (setting.enabled && checkInvoiceItems(invoiceText, setting.itemNames)) {
-      return {
-        insertText: setting.insertionText,
-        attachmentFile: setting.attachmentFile
-      };
+    if (setting && setting.enabled !== false && checkInvoiceItems(invoice, setting.itemNames)) {
+      return { insertText: setting.insertionText || '', attachmentFile: setting.attachmentFile || '' };
     }
   }
   return null;
 }
 
-// Работа с настройками в БД через database.js
+// Вставка текста в письмо (используется тестами и может быть переиспользована).
+function injectTextIntoEmail(emailText, insertionText) {
+  if (!insertionText) return emailText;
+  return emailText + '\n\n' + insertionText;
+}
+
+// Чтение списка правил из шифрованного кэша (database.js: load()/patch()).
 function getInvoiceCustomizations(dbInstance) {
   try {
-    // Получение настроек из records таблицы
-    const getStmt = dbInstance.db.prepare('SELECT payload FROM records WHERE name = "invoiceCustomizations"');
-    const row = getStmt.get();
-    if (row) {
-      // Декодирование из JSON
-      const decoded = dbInstance.decode(row.payload);
-      return decoded;
-    }
-    return [];
+    const data = dbInstance.load() || {};
+    const list = data.invoiceCustomizations;
+    return Array.isArray(list) ? list : [];
   } catch (error) {
     console.error('Ошибка получения настроек инвойсов:', error);
     return [];
   }
 }
 
+// Сохранение списка правил в шифрованный кэш (database.js: patch()).
 function saveInvoiceCustomizations(dbInstance, customizations) {
   try {
-    const encoded = dbInstance.encode(customizations);
-    const stmt = dbInstance.db.prepare('INSERT OR REPLACE INTO records (name, payload) VALUES ("invoiceCustomizations", ?)');
-    stmt.run(encoded);
+    const list = Array.isArray(customizations) ? customizations : [];
+    dbInstance.patch([[null, 'invoiceCustomizations', list, false]]);
     return true;
   } catch (error) {
     console.error('Ошибка сохранения настроек инвойсов:', error);
@@ -68,6 +68,8 @@ function saveInvoiceCustomizations(dbInstance, customizations) {
 }
 
 module.exports = {
+  normalizeList,
+  invoiceSearchText,
   checkInvoiceItems,
   injectTextIntoEmail,
   processInvoiceSettings,
