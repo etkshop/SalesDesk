@@ -79,3 +79,72 @@ aside{overflow:hidden;min-height:0}aside>*{flex-shrink:0}aside #folders{flex:1 1
 
 .message .stablePreview{display:block;min-height:1.45em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.message .mailSubject{min-height:1.45em;white-space:nowrap;overflow:hidden}.message .hint{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .message .stablePreview{font-size:12px;line-height:1.35;min-height:1.35em;margin-top:3px}.message .mailSubject{display:flex;align-items:center;gap:5px}.mailInlineMarks{flex-shrink:0;margin-left:auto}.message .hint{font-weight:650;font-size:12px;margin-top:3px}aside #folders{overflow-y:auto;overflow-x:hidden;min-height:0}.invoiceToolbar select{max-width:180px;flex-shrink:0}
+/* Invoice Customization Styles */
+.invoice-customization-section {
+  margin: 20px 0;
+  padding: 15px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+
+.invoice-customization-section h3 {
+  margin: 0 0 15px 0;
+  font-size: 16px;
+  color: var(--text);
+}
+
+.invoice-customization-item {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  margin-bottom: 10px;
+  background: var(--bg);
+}
+
+.invoice-customization-item h4 {
+  margin: 0 0 8px 0;
+  font-size: 14px;
+}
+
+.invoice-customization-item p {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.invoice-customization-item button {
+  margin: 4px 4px 0 0;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+#invoiceSettingDialog {
+  max-width: 500px;
+}
+
+#invoiceSettingDialog div {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+#invoiceSettingDialog label {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+
+#invoiceSettingDialog textarea,
+#invoiceSettingDialog input[type="text"] {
+  padding: 8px;
+  font-size: 13px;
+}
+
+#invoiceSettingDialog .actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 10px;
+}

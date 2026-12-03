@@ -5,7 +5,7 @@ function splitQuote(t){let lines=(t||'').split('\n');let i=lines.findIndex(x=>/^
 function isSent(f){return folders.some(x=>x.path===f&&(x.specialUse==='\\Sent'||/^(sent(?: items| messages)?|отправленные)$/i.test(x.name||'')))}
 function folderName(f){let x=folders.find(x=>x.path===f);return f==='INBOX'?'Входящие':({'\\Sent':'Отправленные','\\Drafts':'Черновики','\\Trash':'Корзина','\\Junk':'Спам','\\Archive':'Архив'}[x?.specialUse]||x?.name||f)}
 function renderFolders(){let nav=$('folders');nav.replaceChildren();let groups=new Map();for(let f of folders){let parent=f.path.slice(0,f.path.lastIndexOf('/'));let list=groups.get(parent)||[];list.push(f);groups.set(parent,list)}let seen=new Set();function add(f,host){if(seen.has(f.path))return;seen.add(f.path);let children=groups.get(f.path)||[];let b=el('button',folderName(f.path));b.dataset.path=f.path;enableDrop(b,f.path);b.onclick=()=>run(()=>load(f.path));if(children.length&&f.path!=='INBOX'){let d=el('details','','foldergroup');d.open=true;let summary=el('summary','');summary.append(b);d.append(summary);let sub=el('div','','subfolders');for(let c of children)add(c,sub);d.append(sub);host.append(d)}else{host.append(b);if(f.path==='INBOX')for(let c of children)add(c,host)}}for(let f of folders)if(!folders.some(x=>x.path===f.path.slice(0,f.path.lastIndexOf('/'))))add(f,nav);for(let f of folders)add(f,nav)}
-const sections=[['Почта',['user','email','password','imap','ip','itls','smtp','sp','stls','days','interval']],['Профиль',['senderName','personalFolder','doneFolder','signature']],['Клиенты',['excluded','regions','highlight']],['Оформление',['theme']],['AI',['aiUrl','aiModel','aiPro','ecoIn','ecoOut','proIn','proOut','dayLimit','monthLimit','aiKey','aiPrompt']],['CRM / DaData',['dadataEnabled','dadataToken','dadataLimit','uiScale']],['Счета',['ruleCodes','ruleNames','remindDays']]];function showTab(i){for(let label of document.querySelectorAll('#settings .fields label'))label.hidden=!sections[i][1].includes(label.querySelector('input,textarea,select')?.name|| (label.querySelector('#catalog')?'aiModel':''));for(let [j,b] of [...$('tabs').children].entries())b.classList.toggle('active',i===j)}for(let [i,section] of sections.entries())$('tabs').append(action(section[0],()=>showTab(i)));for(let b of $('tabs').children)b.type='button';
+const sections=[['Почта',['user','email','password','imap','ip','itls','smtp','sp','stls','days','interval']],['Профиль',['senderName','personalFolder','doneFolder','signature']],['Клиенты',['excluded','regions','highlight']],['Оформление',['theme']],['AI',['aiUrl','aiModel','aiPro','ecoIn','ecoOut','proIn','proOut','dayLimit','monthLimit','aiKey','aiPrompt']],['CRM / DaData',['dadataEnabled','dadataToken','dadataLimit','uiScale']],['Счета',['ruleCodes','ruleNames','remindDays']],['Инвойсы',['invoiceCustomization']]];function showTab(i){for(let label of document.querySelectorAll('#settings .fields label'))label.hidden=!sections[i][1].includes(label.querySelector('input,textarea,select')?.name|| (label.querySelector('#catalog')?'aiModel':''));for(let [j,b] of [...$('tabs').children].entries())b.classList.toggle('active',i===j)}for(let [i,section] of sections.entries())$('tabs').append(action(section[0],()=>showTab(i)));for(let b of $('tabs').children)b.type='button';
 for(let [id,prop,min,max] of [['resize1','--side',150,340],['resize2','--list',240,600]]){let h=$(id);let saved=Number(localStorage.getItem(prop));if(saved>=min&&saved<=max)document.documentElement.style.setProperty(prop,saved+'px');h.onpointerdown=e=>{let start=e.clientX,w=h.previousElementSibling.getBoundingClientRect().width;h.setPointerCapture(e.pointerId);h.onpointermove=v=>{let n=Math.max(min,Math.min(max,w+v.clientX-start));document.documentElement.style.setProperty(prop,n+'px');localStorage.setItem(prop,n)};h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null}}}
 const lines=s=>(s||'').split('\n').map(x=>x.trim().toLowerCase()).filter(Boolean);
 async function inspectFiles(){let result=await call('inspect',files);let host=$('inspection');host.replaceChildren();for(let x of result){let i=x.invoice;x.hits=i?i.items.filter(t=>lines(cfg.ruleCodes).includes(t.code.toLowerCase())||lines(cfg.ruleNames).some(n=>t.name.toLowerCase().includes(n))):[];host.append(el('div',x.file+' · '+(x.error|| (i?i.number+' · '+i.buyer+' · '+i.sum.toLocaleString('ru-RU')+' ₽':'Не распознан как счет'))));if(x.marked?.length)host.append(el('div','ЧЗ: предупреждение будет добавлено в письмо','warning'));if(x.hits.length)host.append(el('div','Необходимо заключить договор: '+x.hits.map(t=>t.code+' '+t.name).join('; '),'warning'))}return result}
@@ -92,3 +92,164 @@ function seedQueue(){for(let [f,list] of Object.entries({...store.indexRows,...s
 function scheduleWork(){if(workTimer||working||!work.size)return;workTimer=setTimeout(()=>{workTimer=null;processOne().catch(e=>status(e.message))},1500)}
 async function processOne(){if(working)return;if(composing()||busy||syncing||$('send').disabled){scheduleWork();return}let item=[...work.entries()].reduce((best,x)=>!best||new Date(x[1].m.date)>new Date(best[1].m.date)?x:best,null);if(!item)return;let [k,{f,m,id}]=item;work.delete(k);working=true;try{let p=body(f,m.uid)||await call('cachedBody',k);if(!p||m.messageId&&p.messageId!==m.messageId)p=await call('read',f,m.uid);let data=savePreview(f,m,p);if(!cfg.mailOnly&&crmEligible(f)&&!isSent(f)&&!store.crmScanned[id]){enrichClient(p,m,f);store.crmScanned[id]=true;}if(!cfg.mailOnly&&isSent(f)&&store.invoiceScanned[id]!==true){let result=p.attachments?.some(a=>/\.pdf$/i.test(a.name))?await call('scanInvoices',f,m.uid,m.messageId):[];registerInvoices(result,{from:m.from,to:(m.to||[]).join(', '),sent:new Date(m.date).getTime()||Date.now()},m.messageId||id);if(!result.some(x=>x.error))store.invoiceScanned[id]=true;else invoiceStatus('Ошибка PDF; повтор при следующей синхронизации');}if(!cfg.mailOnly&&cfg.dadataEnabled){let c=Object.values(store.clients||{}).find(c=>c.contacts?.includes(m.address)&&CRM.validInn(c.inn)&&!c.archived&&!c.dadataAt);if(c)try{await enrichDaData(c)}catch(e){status(e.message)}}store.bodies[k]=p;for(let group of [store.rows,store.indexRows])if(group[f]){let row=group[f].find(x=>x.uid===m.uid);if(row)row.previewData=data;group[f]=group[f];}await persist();if(folder===f&&!composing())render();}finally{working=false;invoiceStatus('Очередь анализа: '+work.size);scheduleWork()}}
 async function syncStep(){if(syncing||working||busy||composing()||$('send').disabled)return;syncing=true;try{await refresh();let sent=folders.filter(x=>isSent(x.path)&&x.path!==folder);for(let x of sent){let list=await call('messages',x.path);enqueueRows(x.path,list);store.indexRows[x.path]=list;store.rows[x.path]=list;}if(sent.length){rebuildReplies();reconcileOwners();if(activeWorkspace==='Выставленные счета')invoiceRedraw?.();}let targets=folders.filter(x=>x.path!==folder&&!excluded(x.path)&&!isSent(x.path));if(targets.length){let f=targets[folderCursor++%targets.length].path;let list=await call('messages',f);store.indexRows[f]=list;enqueueRows(f,list);if(isSent(f))rebuildReplies();await persist();}$('indexStatus').textContent='Очередь: '+work.size;}finally{syncing=false;scheduleWork()}}
+// Invoice Customization Functions
+async function loadInvoiceCustomizations() {
+  try {
+    return await call('invoiceCustomizationList');
+  } catch (error) {
+    console.error('Ошибка загрузки настроек инвойсов:', error);
+    return [];
+  }
+}
+
+async function saveInvoiceCustomization(customization) {
+  try {
+    return await call('invoiceCustomizationSave', customization);
+  } catch (error) {
+    console.error('Ошибка сохранения настроек инвойсов:', error);
+    throw error;
+  }
+}
+
+async function deleteInvoiceCustomization(id) {
+  try {
+    return await call('invoiceCustomizationDelete', id);
+  } catch (error) {
+    console.error('Ошибка удаления настроек инвойсов:', error);
+    throw error;
+  }
+}
+
+// Render invoice customization settings in the settings dialog
+function renderInvoiceCustomizationSettings() {
+  const container = document.getElementById('invoiceCustomizationList');
+  if (!container) return;
+  
+  loadInvoiceCustomizations().then(settings => {
+    container.innerHTML = '';
+    
+    if (settings.length === 0) {
+      container.innerHTML = '<p>Нет настроек инвойсов</p>';
+      return;
+    }
+    
+    settings.forEach(setting => {
+      const settingDiv = document.createElement('div');
+      settingDiv.className = 'invoice-customization-item';
+      settingDiv.innerHTML = `
+        <h4>Настройка #${setting.id}</h4>
+        <p><strong>Номенклатура:</strong> ${setting.itemNames || 'не задана'}</p>
+        <p><strong>Текст:</strong> ${setting.insertionText || 'не задан'}</p>
+        <p><strong>Файл:</strong> ${setting.attachmentFile || 'не прикреплен'}</p>
+        <button onclick="editInvoiceSetting(${setting.id})">Изменить</button>
+        <button onclick="deleteInvoiceSetting(${setting.id})">Удалить</button>
+      `;
+      container.appendChild(settingDiv);
+    });
+  });
+}
+
+// Function to add new invoice setting
+function addInvoiceSetting() {
+  editInvoiceSetting(null, {
+    id: null,
+    enabled: true,
+    itemNames: '',
+    insertionText: '',
+    attachmentFile: ''
+  });
+}
+
+// Function to edit invoice setting
+function editInvoiceSetting(id, initialData = null) {
+  const setting = initialData || {
+    id: id,
+    enabled: true,
+    itemNames: '',
+    insertionText: '',
+    attachmentFile: ''
+  };
+  
+  const dialog = document.createElement('dialog');
+  dialog.id = 'invoiceSettingDialog';
+  dialog.innerHTML = `
+    <h3>Настройка инвойса</h3>
+    <div>
+      <label>
+        <input type="checkbox" ${setting.enabled ? 'checked' : ''} id="settingEnabled">
+        Включено
+      </label>
+      <label>Номенклатура (через запятую):<br>
+        <textarea id="itemNames" rows="3">${setting.itemNames}</textarea>
+      </label>
+      <label>Текст для вставки:<br>
+        <textarea id="insertionText" rows="4">${setting.insertionText}</textarea>
+      </label>
+      <label>Файл для прикрепления:<br>
+        <input type="text" id="attachmentFile" value="${setting.attachmentFile}">
+      </label>
+      <div style="margin-top:10px;">
+        <button onclick="saveInvoiceSettingDialog(${setting.id})">Сохранить</button>
+        <button onclick="closeInvoiceSettingDialog()">Отмена</button>
+      </div>
+    </div>
+  `;
+  
+  document.body.appendChild(dialog);
+  dialog.showModal();
+}
+
+// Function to save invoice setting from dialog
+function saveInvoiceSettingDialog(id) {
+  const dialog = document.getElementById('invoiceSettingDialog');
+  const setting = {
+    id: id,
+    enabled: document.getElementById('settingEnabled').checked,
+    itemNames: document.getElementById('itemNames').value,
+    insertionText: document.getElementById('insertionText').value,
+    attachmentFile: document.getElementById('attachmentFile').value
+  };
+  
+  saveInvoiceCustomization(setting).then(() => {
+    closeInvoiceSettingDialog();
+    renderInvoiceCustomizationSettings();
+  }).catch(error => {
+    alert('Ошибка сохранения: ' + error.message);
+  });
+}
+
+// Function to close invoice setting dialog
+function closeInvoiceSettingDialog() {
+  const dialog = document.getElementById('invoiceSettingDialog');
+  if (dialog) {
+    dialog.close();
+    dialog.remove();
+  }
+}
+
+// Function to delete invoice setting
+function deleteInvoiceSetting(id) {
+  if (confirm('Удалить эту настройку?')) {
+    deleteInvoiceCustomization(id).then(() => {
+      renderInvoiceCustomizationSettings();
+    }).catch(error => {
+      alert('Ошибка удаления: ' + error.message);
+    });
+  }
+}
+
+// Add event listener for the add button
+document.addEventListener('DOMContentLoaded', function() {
+  const addButton = document.getElementById('addInvoiceSetting');
+  if (addButton) {
+    addButton.onclick = addInvoiceSetting;
+  }
+});
+
+// Initialize invoice customization settings when settings dialog opens
+const originalConfigClick = $('config').onclick;
+$('config').onclick = function() {
+  originalConfigClick.apply(this, arguments);
+  // Render invoice customization settings after a short delay to ensure DOM is ready
+  setTimeout(renderInvoiceCustomizationSettings, 100);
+};
