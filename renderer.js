@@ -17,12 +17,12 @@ function openPayments(){
   const loadBtn=el('button','Загрузить отчёт');loadBtn.type='button';
   const mineLabel=el('label');const mine=el('input');mine.type='checkbox';mine.checked=true;mineLabel.append(mine,document.createTextNode(' только мои счета'));
   toolbar.append(loadBtn,mineLabel);
-  const host=el('div','','clientPanel');const list=el('div');host.append(list);d.append(toolbar,host);
-  let parsed=[];
+  const host=el('div','','clientPanel');const list=el('div');const historyHost=el('div');host.append(list,historyHost);d.append(toolbar,host);
+  let parsed=[];let lastFile='';
   const money=n=>Number(n||0).toLocaleString('ru-RU')+' ₽';
   const render=()=>{
     list.replaceChildren();
-    if(!parsed.length){list.append(el('p','Нет данных. Нажмите «Загрузить отчёт».'));return}
+    if(!parsed.length){list.append(el('p','Нет данных. Нажмите «Загрузить отчёт».'));drawHistory();return}
     const invs=Object.values(store.invoices||{});
     const rows=[];let toShip=0;
     for(const p of parsed){
@@ -30,16 +30,17 @@ function openPayments(){
       for(const no of p.invoices||[]){const cand=invs.find(i=>normNum(i.number)===normNum(no));if(cand){inv=cand;break}}
       const mineOk=inv&&ownerOf(inv)==='Александр';
       const same=inv?Math.abs(Number(p.amount||0)-Number(inv.sum||0))<0.01:false;
+      const already=!!inv&&inv.state!=='Ожидает оплаты'&&inv.state!=='Отложен';
       if(mine.checked&&!mineOk)continue;
-      if(mineOk&&same)toShip++;
-      rows.push({p:p,inv:inv,same:same});
+      if(mineOk&&same&&!already)toShip++;
+      rows.push({p:p,inv:inv,same:same,already:already});
     }
     list.append(el('p','Оплат в отчёте: '+parsed.length+' · ваших к отгрузке: '+toShip,'preview'));
     const table=el('table','','clientInvoiceTable');
     const head=el('tr');for(const t of ['Дата','Сумма','Контрагент','Счёт (назначение)','Статус','Менеджер'])head.append(el('th',t));table.append(head);
     for(const row of rows){
       const p=row.p,inv=row.inv;
-      const st=!inv?'не найден':(row.same?'совпало':'сумма ≠');
+      const st=!inv?'не найден':row.already?'оплачен ранее':(row.same?'совпало':'сумма ≠');
       const tr=el('tr');
       tr.append(el('td',p.bankDate||''),el('td',money(p.amount)),el('td',p.contractor||''),el('td',(p.invoices||[]).join(', ')+(inv?(' · '+inv.number):'')),el('td',st),el('td',inv?ownerOf(inv):''));
       table.append(tr);
@@ -47,19 +48,41 @@ function openPayments(){
     list.append(table);
     const apply=el('button','Отметить «Оплачен» (мои, совпало)');apply.type='button';
     apply.onclick=()=>run(async()=>{
-      let n=0;
+      let n=0,skipped=0;
       for(const p of parsed){
         let inv=null;for(const no of p.invoices||[]){const cand=invs.find(i=>normNum(i.number)===normNum(no));if(cand){inv=cand;break}}
         if(!inv)continue;if(ownerOf(inv)!=='Александр')continue;
         if(Math.abs(Number(p.amount||0)-Number(inv.sum||0))>=0.01)continue;
-        inv.state='Оплачен';inv.paidAmount=p.amount;inv.paidDate=p.bankDate||new Date().toISOString().slice(0,10);inv.paymentRef=p.contractor||'';n++;
+        if(inv.state!=='Ожидает оплаты'){skipped++;continue}
+        inv.state='Оплачен';inv.paidAmount=p.amount;inv.paidDate=p.bankDate||new Date().toISOString().slice(0,10);inv.paymentRef=p.contractor||'';inv.paidApplied=Date.now();n++;
       }
-      await persist();toast('Оплачено: '+n);if(typeof invoiceRedraw==='function')invoiceRedraw();
+      store.paymentsLog??=[];
+      store.paymentsLog.unshift({at:Date.now(),file:lastFile,applied:n,total:parsed.length});
+      if(store.paymentsLog.length>50)store.paymentsLog.length=50;
+      await persist();toast('Оплачено: '+n+(skipped?(' · пропущено (уже оплачены): '+skipped):''));if(typeof invoiceRedraw==='function')invoiceRedraw();render();
     });
     list.append(apply);
+    drawHistory();
+  };
+  const drawHistory=()=>{
+    const log=store.paymentsLog||[];
+    const box=el('div','','panel');
+    box.append(el('h3','История загрузок'));
+    if(!log.length)box.append(el('p','Отчёты ещё не загружались.','preview'));
+    for(const e of log){
+      const row=el('div','','invoiceLine');
+      const name=el('span');name.append(el('strong',new Date(e.at).toLocaleString('ru-RU')),el('small',(e.file?e.file+' · ':'')+'строк: '+e.total+' · отмечено оплачено: '+e.applied));
+      row.append(name);
+      box.append(row);
+    }
+    const clear=el('button','Очистить историю');clear.type='button';
+    clear.onclick=()=>run(async()=>{store.paymentsLog=[];await persist();render()});
+    if(log.length)box.append(clear);
+    historyHost.replaceChildren(box);
   };
   loadBtn.onclick=()=>run(async()=>{
     const paths=await call('pick');if(!paths||!paths[0])return;
+    lastFile=String(paths[0]).split(/[\\/]/).pop();
     status('Разбор отчёта…');
     parsed=await call('paymentsParse',paths[0])||[];
     status('Строк: '+parsed.length);
@@ -157,6 +180,14 @@ function openSnoozeDialog(i,redraw){
   d.addEventListener('close',()=>d.remove());
   document.body.append(d);d.showModal();date.focus();
 }
+// Клиент писал после выставления счёта? (по кэшу строк всех папок)
+function clientRepliedSince(i){
+  const addr=String((i.to&&i.to[0])||'').toLowerCase();if(!addr)return true;
+  for(const f of Object.keys(store.rows||{})){
+    for(const m of store.rows[f]||[])if(String(m.address||'').toLowerCase()===addr&&new Date(m.date).getTime()>Number(i.sent))return true;
+  }
+  return false;
+}
 // Стартовый экран «Сегодня»: оплаты → отгрузки → напоминания.
 function openToday(){
   const d=showBusiness('Сегодня');
@@ -170,6 +201,8 @@ function openToday(){
   const unpaid=invs.filter(i=>i.state==='Ожидает оплаты'&&mine(i)&&(Date.now()-Number(i.sent))>remindDays*86400000).sort((a,b)=>a.sent-b.sent);
   const overdue=invs.filter(i=>i.state==='Ожидает оплаты'&&mine(i)&&i.due&&i.due<=Date.now());
   const snoozed=invs.filter(i=>i.state==='Отложен'&&mine(i)).sort((a,b)=>(a.snoozeUntil||0)-(b.snoozeUntil||0));
+  const noReplyDays=Number(cfg.noReplyDays||5);
+  const noReply=invs.filter(i=>i.state==='Ожидает оплаты'&&mine(i)&&(Date.now()-Number(i.sent))>noReplyDays*86400000&&!clientRepliedSince(i)).sort((a,b)=>a.sent-b.sent);
   const payRow=el('div','','clientToolbar');
   const payBtn=el('button','Загрузить оплаты','primary');payBtn.type='button';
   payBtn.onclick=()=>run(()=>openPayments());
@@ -197,6 +230,13 @@ function openToday(){
     const again=el('button','Изменить дату');again.type='button';again.onclick=()=>openSnoozeDialog(i,()=>openToday());
     row.append(name,go,again);return row;
   }));
+  d.append(block('Нет ответа клиента · '+noReplyDays+' дн.',noReply,(i)=>{
+    const row=el('div','','invoiceLine');
+    const name=el('span');name.append(el('strong',i.number),el('small',(i.buyer||'')+' · '+money(i.sum)+' · выставлен '+new Date(i.sent).toLocaleDateString('ru-RU')));
+    const chat=el('button','Переписка');chat.type='button';chat.onclick=()=>invoiceSearch(i);
+    const mail=el('button','Написать');mail.type='button';mail.onclick=()=>{navReturn=null;const addr=(i.to&&i.to[0])||'';if(typeof compose==='function')compose({to:addr,subject:'Re: счёт '+i.number});};
+    row.append(name,chat,mail);return row;
+  }));
   const seen=new Set();
   const reminder=[];
   for(const i of snoozed){if(i.snoozeUntil&&i.snoozeUntil<=Date.now()&&!seen.has(i)){seen.add(i);reminder.push(i)}}
@@ -215,7 +255,7 @@ function splitQuote(t){let lines=(t||'').split('\n');let i=lines.findIndex(x=>/^
 function isSent(f){return folders.some(x=>x.path===f&&(x.specialUse==='\\Sent'||/^(sent(?: items| messages)?|отправленные)$/i.test(x.name||'')))}
 function folderName(f){let x=folders.find(x=>x.path===f);return f==='INBOX'?'Входящие':({'\\Sent':'Отправленные','\\Drafts':'Черновики','\\Trash':'Корзина','\\Junk':'Спам','\\Archive':'Архив'}[x?.specialUse]||x?.name||f)}
 function renderFolders(){let nav=$('folders');nav.replaceChildren();let groups=new Map();for(let f of folders){let parent=f.path.slice(0,f.path.lastIndexOf('/'));let list=groups.get(parent)||[];list.push(f);groups.set(parent,list)}const makeBtn=(f)=>{let b=el('button',folderName(f.path));b.dataset.path=f.path;enableDrop(b,f.path);b.onclick=()=>run(()=>load(f.path));if(f.count){let badge=el('span',String(f.count),'folderCount');b.append(badge);}return b};const personal=(cfg.personalFolder||'').trim();const pinned=folders.filter(f=>f.path==='INBOX'||(personal&&(f.name===personal||f.path===personal||f.path.endsWith('/'+personal))));const pinnedPaths=new Set(pinned.map(f=>f.path));for(const f of pinned)nav.append(makeBtn(f));{let b=el('button','Входящие (etk2001)');b.dataset.lite='1';b.title='Лёгкий второй ящик: просмотр и перенос в Sales';b.onclick=()=>run(()=>openLite());nav.append(b)}const rest=folders.filter(f=>!pinnedPaths.has(f.path)&&f.path!=='INBOX');if(rest.length){let d=el('details','','foldergroup');d.open=localStorage.getItem('folders-rest-open')!=='0';d.addEventListener('toggle',()=>localStorage.setItem('folders-rest-open',d.open?'1':'0'));d.append(el('summary','Ещё папки'));let sub=el('div','','subfolders');let seen=new Set();function add(f,host){if(seen.has(f.path))return;seen.add(f.path);let children=(groups.get(f.path)||[]).filter(c=>!pinnedPaths.has(c.path));let b=makeBtn(f);if(children.length&&f.path!=='INBOX'){let dd=el('details','','foldergroup');dd.open=true;let summary=el('summary','');summary.append(b);dd.append(summary);let s2=el('div','','subfolders');for(let c of children)add(c,s2);dd.append(s2);host.append(dd)}else{host.append(b)}}for(let f of rest)if(!folders.some(x=>x.path===f.path.slice(0,f.path.lastIndexOf('/'))))add(f,sub);for(let f of rest)add(f,sub);d.append(sub);nav.append(d)}}
-const sections=[['Почта',['user','email','password','imap','ip','itls','smtp','sp','stls','days','interval']],['Профиль',['senderName','personalFolder','doneFolder','signature']],['Клиенты',['excluded','regions','highlight','aiClassify']],['Оформление',['theme']],['AI',['aiUrl','aiModel','aiPro','ecoIn','ecoOut','proIn','proOut','dayLimit','monthLimit','aiKey','aiPrompt']],['CRM / DaData',['dadataEnabled','dadataToken','dadataLimit','uiScale']],['Счета',['ruleCodes','ruleNames','remindDays']],['Отгрузка',['shipEnabled','shipSubject','shipBody']],['Инвойсы',['invoiceCustomization']]];function showTab(i){for(let label of document.querySelectorAll('#settings .fields label'))label.hidden=!sections[i][1].includes(label.querySelector('input,textarea,select')?.name|| (label.querySelector('#catalog')?'aiModel':''));{let invSec=document.getElementById('invoiceSection');if(invSec)invSec.hidden=sections[i][0]!=='Инвойсы'}for(let [j,b] of [...$('tabs').children].entries())b.classList.toggle('active',i===j)}for(let [i,section] of sections.entries())$('tabs').append(action(section[0],()=>showTab(i)));for(let b of $('tabs').children)b.type='button';
+const sections=[['Почта',['user','email','password','imap','ip','itls','smtp','sp','stls','days','interval']],['Профиль',['senderName','personalFolder','doneFolder','signature']],['Клиенты',['excluded','regions','highlight','aiClassify']],['Оформление',['theme']],['AI',['aiUrl','aiModel','aiPro','ecoIn','ecoOut','proIn','proOut','dayLimit','monthLimit','aiKey','aiPrompt']],['CRM / DaData',['dadataEnabled','dadataToken','dadataLimit','uiScale']],['Счета',['ruleCodes','ruleNames','remindDays','noReplyDays']],['Отгрузка',['shipEnabled','shipSubject','shipBody']],['Инвойсы',['invoiceCustomization']]];function showTab(i){for(let label of document.querySelectorAll('#settings .fields label'))label.hidden=!sections[i][1].includes(label.querySelector('input,textarea,select')?.name|| (label.querySelector('#catalog')?'aiModel':''));{let invSec=document.getElementById('invoiceSection');if(invSec)invSec.hidden=sections[i][0]!=='Инвойсы'}for(let [j,b] of [...$('tabs').children].entries())b.classList.toggle('active',i===j)}for(let [i,section] of sections.entries())$('tabs').append(action(section[0],()=>showTab(i)));for(let b of $('tabs').children)b.type='button';
 for(let [id,prop,min,max] of [['resize1','--side',150,340],['resize2','--list',240,600]]){let h=$(id);let saved=Number(localStorage.getItem(prop));if(saved>=min&&saved<=max)document.documentElement.style.setProperty(prop,saved+'px');h.onpointerdown=e=>{let start=e.clientX,w=h.previousElementSibling.getBoundingClientRect().width;h.setPointerCapture(e.pointerId);h.onpointermove=v=>{let n=Math.max(min,Math.min(max,w+v.clientX-start));document.documentElement.style.setProperty(prop,n+'px');localStorage.setItem(prop,n)};h.onpointerup=h.onpointercancel=()=>{h.onpointermove=null}}}
 const lines=s=>(s||'').split('\n').map(x=>x.trim().toLowerCase()).filter(Boolean);
 async function inspectFiles(){let result=await call('inspect',files);let host=$('inspection');host.replaceChildren();for(let x of result){let i=x.invoice;x.hits=i?i.items.filter(t=>lines(cfg.ruleCodes).includes(t.code.toLowerCase())||lines(cfg.ruleNames).some(n=>t.name.toLowerCase().includes(n))):[];host.append(el('div',x.file+' · '+(x.error|| (i?i.number+' · '+i.buyer+' · '+i.sum.toLocaleString('ru-RU')+' ₽':'Не распознан как счет'))));if(x.marked?.length)host.append(el('div','ЧЗ: предупреждение будет добавлено в письмо','warning'));if(x.hits.length)host.append(el('div','Необходимо заключить договор: '+x.hits.map(t=>t.code+' '+t.name).join('; '),'warning'))}return result}
