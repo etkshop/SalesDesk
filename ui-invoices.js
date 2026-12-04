@@ -94,3 +94,20 @@ async function classifyContactNow(m,p){
     toast('Клиент определён через ИИ');
   }catch(error){toast('Ошибка ИИ: '+error.message,true)}
 }
+
+// Низкоприоритетная очередь ИИ-классификации — не блокирует разбор почты.
+const aiQueue=[];
+let aiRunning=false;
+function enqueueAiClassify(m,p,id){aiQueue.push({m,p,id});scheduleAi();}
+function scheduleAi(){if(aiRunning||!aiQueue.length)return;setTimeout(runAiOne,1500);}
+async function runAiOne(){
+  if(aiRunning)return;
+  const item=aiQueue.shift();
+  if(!item)return;
+  aiRunning=true;
+  try{
+    if(typeof composing==='function'&&composing()){aiQueue.unshift(item);return}
+    await aiFallbackForMessage(item.m,item.p,item.id);
+  }catch(error){console.warn('AI queue:',error.message)}
+  finally{aiRunning=false;if(aiQueue.length)scheduleAi()}
+}
