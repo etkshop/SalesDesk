@@ -1,5 +1,9 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.5
+- Начат вынос IPC-доменов: правила счетов перенесены в `ipc/invoices.js` (install-функция); `main.js` их подключает.
+- Упаковка `ipc/**/*.js`.
+
 ## 0.6.0-alfa.4
 - IMAP-ядро вынесено в `lib/mail-client.js` (внедрение ImapFlow/getSettings/accountKey); `main.js` создаёт клиент и использует `imap`.
 - Тесты: mail-client (29 тестов всего).

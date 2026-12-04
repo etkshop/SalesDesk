@@ -71,68 +71,7 @@ let ddBusy=false;handle('dadata',async inn=>{if(!require('./crm').validInn(inn))
 handle('switchAccount',async id=>{if(!['sales','mail'].includes(id))throw Error('Неизвестный аккаунт');setTimeout(()=>win.loadFile('index.html',{query:{account:id}}),50);return true});
 handle('otherFolders',()=>accountContext.run(secondary()?'sales':'mail',()=>imap(async c=>(await c.list()).filter(x=>!x.flags?.has('\\Noselect')).map(x=>({path:x.path,name:x.name})))));
 handle('transfer',async (folder,uid,target,expectedId,copy=false)=>{if(!Number.isSafeInteger(uid)||uid<1||!expectedId)throw Error('Не удалось идентифицировать письмо');const dest=secondary()?'sales':'mail';return imap(async c=>{let l=await c.getMailboxLock(folder,{readOnly:copy});try{if(!copy&&!c.capabilities.has('UIDPLUS'))throw Error('Сервер источника не поддерживает безопасное удаление UIDPLUS. Используйте копирование.');let m=await c.fetchOne(uid,{source:true,envelope:true,flags:true,internalDate:true},{uid:true});if(!m?.source||m.envelope?.messageId!==expectedId)throw Error('Письмо изменилось. Обновите папку.');let flags=[...m.flags].filter(f=>['\\Seen','\\Answered','\\Flagged','\\Draft'].includes(f));let result=await accountContext.run(dest,()=>imap(d=>d.append(target,m.source,flags,m.internalDate)));if(!result)throw Error('Сервер назначения не подтвердил загрузку');if(!copy){try{if(!await c.messageDelete(uid,{uid:true}))throw Error('Удаление не подтверждено')}catch(e){return {copied:true,moved:false,warning:'Копия создана, исходное письмо не удалось удалить: '+e.message}}}return {copied:true,moved:!copy}}finally{l.release()}})});
-// Invoice customization handlers
-const invoiceCustomization = require('./invoice-customization');
-
-handle('invoiceCustomizationList', () => {
-  try {
-    const dbInstance = db();
-    return invoiceCustomization.getInvoiceCustomizations(dbInstance);
-  } catch (error) {
-    console.error('Ошибка получения настроек инвойсов:', error);
-    return [];
-  }
-});
-
-handle('invoiceCustomizationSave', (customization) => {
-  try {
-    const dbInstance = db();
-    const currentList = invoiceCustomization.getInvoiceCustomizations(dbInstance);
-    
-    if (customization.id) {
-      // Обновление существующей настройки
-      const index = currentList.findIndex(item => item.id === customization.id);
-      if (index !== -1) {
-        currentList[index] = customization;
-      } else {
-        currentList.push(customization);
-      }
-    } else {
-      // Создание новой настройки
-      customization.id = Date.now(); // Простой ID генератор
-      currentList.push(customization);
-    }
-    
-    return invoiceCustomization.saveInvoiceCustomizations(dbInstance, currentList);
-  } catch (error) {
-    console.error('Ошибка сохранения настроек инвойсов:', error);
-    throw error;
-  }
-});
-
-handle('invoiceCustomizationDelete', (id) => {
-  try {
-    const dbInstance = db();
-    const currentList = invoiceCustomization.getInvoiceCustomizations(dbInstance);
-    const filteredList = currentList.filter(item => item.id !== id);
-    return invoiceCustomization.saveInvoiceCustomizations(dbInstance, filteredList);
-  } catch (error) {
-    console.error('Ошибка удаления настроек инвойсов:', error);
-    throw error;
-  }
-});
-
-handle('processInvoiceWithCustomization', (invoiceText) => {
-  try {
-    const dbInstance = db();
-    const customizations = invoiceCustomization.getInvoiceCustomizations(dbInstance);
-    return invoiceCustomization.processInvoiceSettings(invoiceText, customizations);
-  } catch (error) {
-    console.error('Ошибка обработки инвойса с настройками:', error);
-    return null;
-  }
-});
-
+const invoiceCustomization=require('./invoice-customization');require('./ipc/invoices')({handle,db,invoiceCustomization});
 // Лёгкая фоновая классификация контакта по выжимке локального парсера (без истории переписки).
 function aiJson(text) {
   let t = String(text || '').trim();
