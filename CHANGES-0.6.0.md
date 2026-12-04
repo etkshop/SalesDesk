@@ -1,5 +1,11 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.10
+- Остальные почтовые операции вынесены в `ipc/mail-ops.js` (`attachment`, `scanInvoices`, `pick`, `switchAccount`, `send`, `archiveSent`); `win` внедряется как `getWin()`.
+
+## 0.6.0-alfa.9
+- Почтовое чтение вынесено в `ipc/mail-read.js` (`folders`, `messages`, `parseMessage`, `read`, `prefetch`, `extractRequisites`).
+
 ## 0.6.0-alfa.8
 - Серверный поиск вынесен в `ipc/search.js` (`searchMail`).
 - Почтовые действия вынесены в `ipc/mail-actions.js` (`move`, `flag`, `otherFolders`, `transfer`).
