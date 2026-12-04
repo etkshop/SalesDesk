@@ -40,3 +40,4 @@ require('./ipc/settings')({handle,settings,safeStorage,fs,profileDir,file,second
 require('./ipc/crm')({handle,db,dialog,safeStorage,fs,path,profileDir,settings,getWin:()=>win});
 require('./ipc/misc')({handle,inspectInvoices});
 require('./ipc/lite')({handle,lite:{client:liteClient.imap,configured:()=>{try{const s=liteSettings();return !!(s&&s.user)}catch{return false}}},imap});
+require('./ipc/payments')({handle});
