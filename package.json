@@ -1,6 +1,6 @@
 {
   "name": "salesdesk",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -10,12 +10,15 @@
     "test-invoice": "node test-invoice-customization.js"
   },
   "dependencies": {
+    "html-to-text": "^9.0.5",
     "imapflow": "^1.0.181",
     "mailparser": "^3.7.2",
-    "nodemailer": "^6.10.0",
     "mammoth": "^1.9.0",
-    "xlsx": "^0.18.5",
-    "html-to-text": "^9.0.5"
+    "nodemailer": "^6.10.0",
+    "pdf-parse": "^2.4.5",
+    "tesseract.js": "^7.0.0",
+    "word-extractor": "^1.0.4",
+    "xlsx": "^0.18.5"
   },
   "description": "SalesDesk desktop mail and CRM",
   "author": "SalesDesk",
@@ -30,6 +33,10 @@
     "directories": {
       "output": "dist"
     },
+    "asarUnpack": [
+      "node_modules/tesseract.js/**",
+      "node_modules/tesseract.js-core/**"
+    ],
     "files": [
       "*.js",
       "*.html",
