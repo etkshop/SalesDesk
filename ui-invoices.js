@@ -59,11 +59,17 @@ function openInvoiceSettingDialog(setting){
   const pick=el('button','Выбрать…');pick.type='button';
   pick.onclick=async()=>{try{const paths=await call('pick');if(paths&&paths[0])file.value=paths[0]}catch(error){toast(error.message,true)}};
   fileRow.append(file,pick);fileLabel.append(fileRow);
+  const testLabel=el('label','Проверка по образцу счёта');
+  const testArea=el('textarea');testArea.rows=3;testArea.placeholder='Вставьте фрагмент счёта или список позиций';
+  const testBtn=el('button','Проверить');testBtn.type='button';
+  const testOut=el('p');testOut.className='preview';
+  testBtn.onclick=()=>{testOut.textContent=checkInvoiceSample(testArea.value,names.value)?'Совпадение: письмо получит текст и вложение':'Совпадений нет'};
+  testLabel.append(testArea,testBtn,testOut);
   const actions=el('div','','actions');
   const save=el('button','Сохранить','primary');save.type='submit';
   const cancel=el('button','Отмена');cancel.type='button';cancel.onclick=()=>{d.close();d.remove()};
   actions.append(save,cancel);
-  form.append(enabledLabel,namesLabel,textLabel,fileLabel,actions);
+  form.append(enabledLabel,namesLabel,textLabel,fileLabel,testLabel,actions);
   form.onsubmit=async(event)=>{event.preventDefault();save.disabled=true;try{
     await saveInvoiceCustomization({id:item.id,enabled:enabled.checked,itemNames:names.value.trim(),insertionText:text.value.trim(),attachmentFile:file.value.trim()});
     d.close();d.remove();toast('Правило сохранено');renderInvoiceCustomizationSettings();
@@ -162,3 +168,10 @@ function openReminders(){
   }
 }
 {const btn=document.getElementById('reminders');if(btn)btn.addEventListener('click',()=>run(()=>openReminders()));}
+
+// Сопоставление образца счёта со списком номенклатуры правила (для предпросмотра).
+function checkInvoiceSample(text,itemNames){
+  const hay=String(text||'').toLowerCase();
+  if(!hay)return false;
+  return String(itemNames||'').split(String.fromCharCode(10)).join(',').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).some(n=>hay.includes(n.toLowerCase()));
+}
