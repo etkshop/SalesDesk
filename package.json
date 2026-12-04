@@ -1,11 +1,11 @@
 {
   "name": "salesdesk",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "build:win": "electron-builder --win nsis --x64 --publish never",
-    "test": "node test-invoice-customization.js",
+    "test": "node --test",
     "test-invoice": "node test-invoice-customization.js"
   },
   "dependencies": {
