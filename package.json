@@ -34,6 +34,7 @@
       "*.js",
       "*.html",
       "*.css",
+      "lib/**/*.js",
       "prices.json",
       "package.json"
     ],
