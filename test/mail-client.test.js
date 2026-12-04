@@ -28,7 +28,10 @@ test('connectRun отклоняет без пароля', async () => {
   await assert.rejects(mc.connectRun(async () => 1), /пароль/);
 });
 
-test('imap выполняет задачу через ключ аккаунта', async () => {
+test('imap подключается и передаёт клиента в задачу', async () => {
   const mc = create({ ImapFlow: fakeImap(), getSettings: () => ({ password: 'p', ip: 993 }), accountKey: () => 'mail' });
-  assert.equal(await mc.imap(async () => 'ok'), 'ok');
+  let client = null;
+  const result = await mc.imap(async (c) => { client = c; return 'ok'; });
+  assert.equal(result, 'ok');
+  assert.ok(client, 'клиент должен быть передан в задачу');
 });
