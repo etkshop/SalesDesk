@@ -1,5 +1,10 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.8
+- Серверный поиск вынесен в `ipc/search.js` (`searchMail`).
+- Почтовые действия вынесены в `ipc/mail-actions.js` (`move`, `flag`, `otherFolders`, `transfer`).
+- Smoke-тесты IPC-модулей (ipc-modules) — 35 тестов всего.
+
 ## 0.6.0-alfa.7
 - AI-домен вынесен в `ipc/ai.js` (`aiKey`, `catalog`, `usage`, `analyze`, `aiClassifyContact` вместе с `aiBusy`/`catalogPrices`/`apiKey`/`aiJson`); `main.js` только подключает домен с зависимостями.
 
