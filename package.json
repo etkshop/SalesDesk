@@ -4,6 +4,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "check": "node scripts/check.mjs",
     "build:win": "electron-builder --win nsis --x64 --publish never",
     "test": "node --test",
     "test-invoice": "node test-invoice-customization.js"
