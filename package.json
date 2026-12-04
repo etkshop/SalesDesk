@@ -1,6 +1,6 @@
 {
   "name": "salesdesk",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
@@ -10,12 +10,14 @@
     "test-invoice": "node test-invoice-customization.js"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "html-to-text": "^9.0.5",
     "imapflow": "^1.0.181",
     "mailparser": "^3.7.2",
     "mammoth": "^1.9.0",
     "nodemailer": "^6.10.0",
     "pdf-parse": "^2.4.5",
+    "pdfjs-dist": "^6.5.438",
     "tesseract.js": "^7.0.0",
     "word-extractor": "^1.0.4",
     "xlsx": "^0.18.5"
@@ -35,7 +37,9 @@
     },
     "asarUnpack": [
       "node_modules/tesseract.js/**",
-      "node_modules/tesseract.js-core/**"
+      "node_modules/tesseract.js-core/**",
+      "node_modules/pdfjs-dist/**",
+      "node_modules/@napi-rs/canvas/**"
     ],
     "files": [
       "*.js",

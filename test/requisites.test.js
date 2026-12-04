@@ -12,6 +12,13 @@ test('detectCard распознаёт карточку организации', 
   assert.ok(c.name && c.name.length > 0);
 });
 
+test('detectCard распознаёт латиницу/OCR-варианты', () => {
+  const c = detectCard('INN 7707083893 KPP 770701001 OOO Romashka');
+  assert.equal(c.isCard, true);
+  assert.equal(c.inn, '7707083893');
+  assert.equal(c.kpp, '770701001');
+});
+
 test('detectCard не срабатывает на обычный текст', () => {
   assert.equal(detectCard('просто письмо без реквизитов').isCard, false);
 });
