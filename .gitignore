@@ -8,3 +8,7 @@ ai-key
 cache-v2.json*
 ai-ledger.json
 .DS_Store
+
+# OCR language data (runtime, не коммитить)
+*.traineddata
+*.traineddata.gz
