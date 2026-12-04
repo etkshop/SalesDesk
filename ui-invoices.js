@@ -145,3 +145,20 @@ function openPalette(){
   document.body.append(paletteEl);
   draw();input.focus();
 }
+
+// Напоминания по счетам (просроченные «Ожидает оплаты»).
+function openReminders(){
+  const d=showBusiness('Напоминания по счетам');
+  const now=Date.now();
+  const items=Object.values(store.invoices||{}).filter(i=>i.state==='Ожидает оплаты'&&i.due&&i.due<=now).sort((a,b)=>a.due-b.due);
+  d.append(el('p','Просрочено счетов: '+items.length,'preview'));
+  if(!items.length)d.append(el('p','Просроченных счетов нет'));
+  for(const i of items){
+    const row=el('div','','clientRow');
+    row.append(el('strong',i.number+' · '+i.buyer),el('small','Сумма: '+Number(i.sum||0).toLocaleString('ru-RU')+' ₽ · напоминание с '+new Date(i.due).toLocaleDateString('ru-RU')+' · '+ownerOf(i)));
+    const b=el('button','Переписка');b.type='button';b.onclick=()=>{if(typeof invoiceSearch==='function')invoiceSearch(i)};
+    row.append(b);
+    d.append(row);
+  }
+}
+{const btn=document.getElementById('reminders');if(btn)btn.addEventListener('click',()=>run(()=>openReminders()));}
