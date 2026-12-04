@@ -1,5 +1,8 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.7
+- AI-домен вынесен в `ipc/ai.js` (`aiKey`, `catalog`, `usage`, `analyze`, `aiClassifyContact` вместе с `aiBusy`/`catalogPrices`/`apiKey`/`aiJson`); `main.js` только подключает домен с зависимостями.
+
 ## 0.6.0-alfa.6
 - Журнал расходов AI вынесен в `lib/ai-ledger.js` (внедрение profileDir/safeStorage/fs); `main.js` использует модуль.
 - Тесты: ai-ledger (31 тест всего).
