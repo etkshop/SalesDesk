@@ -83,3 +83,14 @@ function validRegionName(value){let t=String(value||'').toLowerCase().replace(/�
 function buildContactDigest(m,p){let x=CRM.extract(p);let text=String((p&&p.text)||'').split(String.fromCharCode(10)).join(' ').split(String.fromCharCode(13)).join(' ').split(String.fromCharCode(9)).join(' ').replace(/ +/g,' ').trim().slice(0,900);return {from:(p&&p.contact&&p.contact.name)||m.from||'',address:m.address||'',subject:m.subject||'',company:(x.fields&&x.fields.name)||'',addr:(x.fields&&x.fields.address)||'',inns:x.inns||[],phones:x.phones||[],docs:((p&&p.requisites)||[]).map(d=>d.name).filter(Boolean).slice(0,5),body:text}}
 function applyAiClassification(m,p,res){if(!res||res.skip)return;let region=validRegionName(res.region);if(!region)return;let addr=String(m.address||'').toLowerCase();let x=CRM.extract(p);let inn=(x.inns.length===1?x.inns[0]:(CRM.validInn(String(res.inn||''))?String(res.inn):''));store.aiRegions??={};store.clients??={};if(inn){let c=store.clients[inn]??={inn,name:res.company||('ИНН '+inn),contacts:[]};if(!c.region){c.region=region;c.sources??={};c.sources.region={source:'AI',date:new Date().toISOString()}}if(addr&&!(c.contacts||[]).includes(addr))(c.contacts??=[]).push(addr);if(res.company&&CRM.weakName(c.name,inn))c.name=res.company}if(addr)store.aiRegions[addr]={region,company:res.company||'',inn,at:Date.now()};persist().catch(()=>{})}
 async function aiFallbackForMessage(m,p,id){store.aiClassified??={};store.aiRegions??={};if(store.aiClassified[id])return;let x=CRM.extract(p);let inn=x.inns.length===1?x.inns[0]:'';let known=inn?store.clients?.[inn]:null;let addr=String(m.address||'').toLowerCase();let ai=store.aiRegions[addr];if((known&&known.region)||(ai&&ai.region)){store.aiClassified[id]=true;return}let res;try{res=await Promise.race([call('aiClassifyContact',buildContactDigest(m,p)),new Promise((_,reject)=>setTimeout(()=>reject(Error('таймаут')),25000))])}catch(error){console.warn('AI classify:',error.message);return}store.aiClassified[id]=true;if(res&&!res.skip)applyAiClassification(m,p,res)}
+
+// Ручной запуск ИИ-определения клиента для открытого письма.
+async function classifyContactNow(m,p){
+  try{
+    const res=await call('aiClassifyContact',buildContactDigest(m,p));
+    if(!res||res.skip){toast('ИИ: '+((res&&res.reason)||'недоступно'),true);return}
+    applyAiClassification(m,p,res);
+    if(typeof render==='function')render();
+    toast('Клиент определён через ИИ');
+  }catch(error){toast('Ошибка ИИ: '+error.message,true)}
+}
