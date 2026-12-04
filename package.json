@@ -1,6 +1,6 @@
 {
   "name": "salesdesk",
-  "version": "0.6.0-alfa.5",
+  "version": "0.6.0-alfa.6",
   "main": "main.js",
   "scripts": {
     "start": "electron .",

@@ -37,9 +37,9 @@ const {execFile}=require('child_process');const {inspectInvoices}=require('./lib
 handle('inspect',inspectInvoices);
 const aiFile=()=>path.join(profileDir(),'ai-key');
 handle('aiKey',k=>{if(k){if(!safeStorage.isEncryptionAvailable())throw Error('Шифрование недоступно');fs.writeFileSync(aiFile(),safeStorage.encryptString(k),{mode:0o600})}return true});
-const crypto=require('crypto');const ledgerPath=()=>path.join(profileDir(),'ai-ledger.json');
-function ledger(){try{return JSON.parse(safeStorage.decryptString(fs.readFileSync(ledgerPath())))}catch(e){if(e.code!=='ENOENT')console.warn('AI ledger:',e.message);return {entries:[],cache:{}}}}
-function saveLedger(l){let p=ledgerPath();fs.writeFileSync(p+'.tmp',safeStorage.encryptString(JSON.stringify(l)),{mode:0o600});fs.renameSync(p+'.tmp',p)}
+const crypto=require('crypto');const {ledger,saveLedger}=require('./lib/ai-ledger').create({profileDir,safeStorage,fs});
+
+
 const prices=require('./prices.json');let catalogPrices={...prices};
 function apiKey(){return safeStorage.decryptString(fs.readFileSync(aiFile()))}
 handle('catalog',async()=>{let [a,b]=await Promise.all([fetch('https://api.provod.ai/v1/models?limit=1000&offset=0',{headers:{Authorization:'Bearer '+apiKey()},redirect:'error',signal:AbortSignal.timeout(20000)}),fetch('https://api.provod.ai/api/models',{signal:AbortSignal.timeout(20000)})]);if(!a.ok||!b.ok)throw Error('Не удалось загрузить каталог');let account=(await a.json()).data;let pub=(await b.json()).data;catalogPrices={};for(let m of pub)if(m.text?.currency==='RUB'&&Number.isFinite(m.text.promptPricePer1mTokens)&&Number.isFinite(m.text.completionPricePer1mTokens))catalogPrices[m.id]=[m.text.promptPricePer1mTokens,m.text.completionPricePer1mTokens];return account.filter(m=>m.available&&catalogPrices[m.id]&&m.supported_parameters?.includes('max_completion_tokens')).map(m=>({id:m.id,name:m.name,price:catalogPrices[m.id]}))});
