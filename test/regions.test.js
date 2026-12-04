@@ -29,3 +29,11 @@ test('assignedManager по ИНН (префикс региона)', () => {
 test('assignedManager: неизвестный регион → Не определен', () => {
   assert.equal(regions.assignedManager({ region: 'Несуществующий край' }), 'Не определен');
 });
+
+test('assignedManager: переопределение ответственных по регионам', () => {
+  regions.regionManagersOverride = { 'Иван': '78 47' };
+  assert.equal(regions.assignedManager({ region: 'Санкт-Петербург' }), 'Иван');
+  assert.equal(regions.assignedManager({ region: 'Ленинградская область' }), 'Иван');
+  regions.regionManagersOverride = null;
+  assert.equal(regions.assignedManager({ region: 'Санкт-Петербург' }), 'Александр');
+});
