@@ -1,5 +1,9 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.3
+- Вынесен слой вложений в `lib/attachments.js` (фабрика с внедрением путей); `main.js` подключает модуль и вызывает через `attachments.*`.
+- Тесты: attachments (26 тестов всего).
+
 ## 0.6.0-alfa.2
 - Вынесены `lib/util.js` (escapeMail, attachmentName) и `lib/invoice-scan.js` (разбор PDF-счетов); `main.js` подключает их.
 - Тесты расширены: util, invoice-scan (25 тестов всего).
