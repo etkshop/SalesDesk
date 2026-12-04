@@ -1,5 +1,9 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.11
+- Завершён вынос IPC-доменов: `ipc/cache`, `ipc/settings`, `ipc/crm` (backup/dadata), `ipc/misc` (inspect).
+- `main.js` стал бутстрапом: 38 строк, 0 обработчиков, 10 install-вызовов. Smoke-тесты IPC — 41 тест.
+
 ## 0.6.0-alfa.10
 - Остальные почтовые операции вынесены в `ipc/mail-ops.js` (`attachment`, `scanInvoices`, `pick`, `switchAccount`, `send`, `archiveSent`); `win` внедряется как `getWin()`.
 

@@ -1,0 +1,4 @@
+// IPC-домен: настройки (чтение/сохранение профиля).
+module.exports = function installSettings({ handle, settings, safeStorage, fs, profileDir, file, secondary }) {
+handle('settings' ,()=>{let s=settings();delete s.password;delete s.dadataSecret;s.mailOnly=secondary();return s});handle('save',s=>{if(!safeStorage.isEncryptionAvailable())throw Error('Шифрование недоступно');fs.mkdirSync(profileDir(),{recursive:true});let old=settings();let password=s.password||old.password;if(!password)throw Error('Введите пароль');delete s.password;delete s.credentialsError;let prev=JSON.parse(fs.existsSync(file())?fs.readFileSync(file(),'utf8'):'{}');if(s.dadataToken)s.dadataSecret=safeStorage.encryptString(s.dadataToken).toString('base64');else if(prev.dadataSecret)s.dadataSecret=prev.dadataSecret;delete s.dadataToken;s.secret=safeStorage.encryptString(password).toString('base64');fs.writeFileSync(file(),JSON.stringify(s));return true});
+};

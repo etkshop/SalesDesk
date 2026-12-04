@@ -36,3 +36,47 @@ test('ipc/mail-actions регистрирует каналы действий', 
   installMailActions({ handle: c.handle });
   assert.deepEqual(c.names.sort(), ['flag', 'move', 'otherFolders', 'transfer']);
 });
+
+const installCache = require('../ipc/cache');
+const installSettings = require('../ipc/settings');
+const installCrm = require('../ipc/crm');
+const installMisc = require('../ipc/misc');
+const installMailRead = require('../ipc/mail-read');
+const installMailOps = require('../ipc/mail-ops');
+
+test('ipc/cache регистрирует каналы кэша', () => {
+  const c = collector();
+  installCache({ handle: c.handle, db: () => ({}) });
+  assert.deepEqual(c.names.sort(), ['cacheGet', 'cachePut', 'cachedBody']);
+});
+
+test('ipc/settings регистрирует каналы настроек', () => {
+  const c = collector();
+  installSettings({ handle: c.handle });
+  assert.deepEqual(c.names.sort(), ['save', 'settings']);
+});
+
+test('ipc/crm регистрирует backup и dadata', () => {
+  const c = collector();
+  installCrm({ handle: c.handle, getWin: () => ({}) });
+  assert.deepEqual(c.names.sort(), ['backup', 'dadata']);
+});
+
+test('ipc/misc регистрирует inspect', () => {
+  const c = collector();
+  installMisc({ handle: c.handle });
+  assert.deepEqual(c.names, ['inspect']);
+});
+
+test('ipc/mail-read регистрирует каналы чтения', () => {
+  const c = collector();
+  installMailRead({ handle: c.handle });
+  assert.deepEqual(c.names.sort(), ['folders', 'messages', 'prefetch', 'read']);
+});
+
+test('ipc/mail-ops регистрирует почтовые операции', () => {
+  const c = collector();
+  installMailOps({ handle: c.handle });
+  assert.deepEqual(c.names.sort(), ['archiveSent', 'attachment', 'pick', 'scanInvoices', 'send', 'switchAccount']);
+});
+
