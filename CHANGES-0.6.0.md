@@ -1,5 +1,9 @@
 # 0.6.0 — в разработке
 
+## 0.6.0-alfa.2
+- Вынесены `lib/util.js` (escapeMail, attachmentName) и `lib/invoice-scan.js` (разбор PDF-счетов); `main.js` подключает их.
+- Тесты расширены: util, invoice-scan (25 тестов всего).
+
 ## 0.6.0-alfa.1
 - Модуляризация: UI счетов и ИИ-классификация вынесены в `ui-invoices.js`.
 - Новый модуль `lib/limiter.js` — ограничитель параллелизма (пул IMAP) с юнит-тестами.
