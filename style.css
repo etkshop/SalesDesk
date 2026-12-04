@@ -191,3 +191,8 @@ aside #folders button{display:flex;align-items:center;gap:6px}
 .palette-list{width:min(560px,90vw);margin-top:8px;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:52vh}
 .palette-list button{display:block;width:100%;text-align:left;padding:10px 14px;border:0;border-radius:0;background:transparent}
 .palette-list button:hover{background:var(--selected)}
+
+/* 0.6.6: компактное закрытие истории и панели контекста */
+.history>h3+button{position:absolute;top:10px;right:10px;width:auto;padding:2px 9px;line-height:1.2}
+.contextPanel .detailTop{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.contextPanel .detailTop h3{margin:0}
