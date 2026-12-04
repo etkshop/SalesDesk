@@ -1,5 +1,5 @@
 // IPC-домен: правила настройки счетов.
-module.exports = function installInvoices({ handle, db, invoiceCustomization }) {
+module.exports = function installInvoices({ handle, db, invoiceCustomization, dialog, getWin, fs }) {
   handle('invoiceCustomizationList', () => {
     try {
       return invoiceCustomization.getInvoiceCustomizations(db());
@@ -49,5 +49,13 @@ module.exports = function installInvoices({ handle, db, invoiceCustomization }) 
       console.error('Ошибка обработки инвойса с настройками:', error);
       return null;
     }
+  });
+
+  handle('invoiceExportCsv', async (csv) => {
+    if (typeof csv !== 'string' || csv.length > 5 * 1024 * 1024) throw Error('Некорректные данные для экспорта');
+    const r = await dialog.showSaveDialog(getWin(), { defaultPath: 'SalesDesk-invoices-' + new Date().toISOString().slice(0, 10) + '.csv' });
+    if (r.canceled) return false;
+    fs.writeFileSync(r.filePath, String.fromCharCode(0xFEFF) + csv, { mode: 0o600 });
+    return true;
   });
 };

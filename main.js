@@ -28,7 +28,7 @@ const {matches,sameId}=require('./search');require('./ipc/search')({handle,setti
 
 
 
-const invoiceCustomization=require('./invoice-customization');require('./ipc/invoices')({handle,db,invoiceCustomization});
+const invoiceCustomization=require('./invoice-customization');require('./ipc/invoices')({handle,db,invoiceCustomization,dialog,getWin:()=>win,fs});
 require('./ipc/mail-actions')({handle,imap,accountContext,secondary});
 require('./ipc/mail-read')({handle,imap,attachments,settings,secondary});
 require('./ipc/mail-ops')({handle,imap,attachments,attachmentJobs,inspectInvoices,settings,secondary,account,accountContext,profileDir,safeStorage,dialog,shell,fs,path,nodemailer,getWin:()=>win,escapeMail,attachmentName,app});

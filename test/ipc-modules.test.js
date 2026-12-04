@@ -14,7 +14,7 @@ function collector() {
 test('ipc/invoices регистрирует каналы правил счетов', () => {
   const c = collector();
   installInvoices({ handle: c.handle, db: () => ({}), invoiceCustomization: {} });
-  assert.deepEqual(c.names.sort(), ['invoiceCustomizationDelete', 'invoiceCustomizationList', 'invoiceCustomizationSave', 'processInvoiceWithCustomization']);
+  assert.deepEqual(c.names.sort(), ['invoiceCustomizationDelete', 'invoiceCustomizationList', 'invoiceCustomizationSave', 'invoiceExportCsv', 'processInvoiceWithCustomization']);
 });
 
 test('ipc/ai регистрирует AI-каналы', () => {
