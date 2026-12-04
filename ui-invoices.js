@@ -111,3 +111,37 @@ async function runAiOne(){
   }catch(error){console.warn('AI queue:',error.message)}
   finally{aiRunning=false;if(aiQueue.length)scheduleAi()}
 }
+
+// Командная палитра (Ctrl/Cmd+K): быстрые действия + поиск по всем папкам.
+let paletteEl=null;
+function closePalette(){if(paletteEl){paletteEl.remove();paletteEl=null}}
+function openPalette(){
+  if(paletteEl){closePalette();return}
+  paletteEl=el('div','','palette');
+  const input=el('input');input.className='palette-input';input.placeholder='Команда или поиск…';
+  const list=el('div','','palette-list');
+  paletteEl.append(input,list);
+  const actions=[
+    ['Написать письмо',()=>compose()],
+    ['Входящие',()=>load('INBOX')],
+    ['Счета',()=>$('invoices').onclick()],
+    ['Клиенты',()=>$('clients').onclick()],
+    ['Настройки',()=>$('config').onclick()],
+    ['Расходы AI',()=>$('usage').onclick()],
+    ['Предварительные контакты',()=>$('prospects').onclick()]
+  ];
+  const draw=()=>{
+    list.replaceChildren();
+    const q=input.value.trim();
+    const ql=q.toLowerCase();
+    const items=actions.filter(a=>!ql||a[0].toLowerCase().includes(ql));
+    if(!items.length&&!q)items.push(['—',()=>{}]);
+    for(const [label,fn] of items){const b=el('button',label);b.type='button';b.onclick=()=>{closePalette();run(()=>fn())};list.append(b)}
+    if(q){const b=el('button','Искать «'+q+'» во всех папках');b.type='button';b.onclick=()=>{closePalette();$('search').value=q;run(()=>globalSearch(q))};list.append(b)}
+  };
+  input.oninput=draw;
+  input.onkeydown=(e)=>{if(e.key==='Escape')closePalette();if(e.key==='Enter'){const first=list.querySelector('button');if(first)first.click()}};
+  paletteEl.onclick=(e)=>{if(e.target===paletteEl)closePalette()};
+  document.body.append(paletteEl);
+  draw();input.focus();
+}
