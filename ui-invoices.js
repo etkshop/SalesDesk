@@ -175,3 +175,50 @@ function checkInvoiceSample(text,itemNames){
   if(!hay)return false;
   return String(itemNames||'').split(String.fromCharCode(10)).join(',').split(/[,;]+/).map(s=>s.trim()).filter(Boolean).some(n=>hay.includes(n.toLowerCase()));
 }
+
+// Лёгкий второй ящик (etk2001): только приём/чтение/перенос в Sales.
+function openLite(){
+  const d=showBusiness('Второй ящик (etk2001)');
+  d.append(el('p','Только приём (без обработки). Переносите нужные письма в Sales — там они индексируются и анализируются.','preview'));
+  const toolbar=el('div','','clientToolbar');
+  const folderSel=el('select');
+  const reload=el('button','Обновить');reload.type='button';
+  const list=el('div','','clientList');
+  const detail=el('div','','clientDetail');
+  const grid=el('div','','clientGrid');grid.append(list,detail);
+  toolbar.append(folderSel,reload);
+  d.append(toolbar,grid);
+  const load=async()=>{
+    list.replaceChildren(el('p','Загрузка…'));
+    try{
+      const ms=await call('liteMessages',folderSel.value);
+      list.replaceChildren();
+      if(!ms.length)list.append(el('p','Нет писем'));
+      for(const m of ms){
+        const b=el('button','','clientRow');b.type='button';
+        b.append(el('strong',m.subject||'(Без темы)'),el('small',(m.from||'')+' · '+(m.date?new Date(m.date).toLocaleString('ru-RU'):'')));
+        b.onclick=()=>show(m);
+        list.append(b);
+      }
+    }catch(error){list.replaceChildren(el('p',error.message))}
+  };
+  const show=async(m)=>{
+    detail.replaceChildren(el('p','Загрузка…'));
+    try{
+      const p=await call('liteRead',folderSel.value,m.uid);
+      const pre=el('pre');pre.textContent=p.text||'';
+      const mv=el('button','→ Переместить в Sales');mv.type='button';
+      mv.onclick=()=>run(async()=>{await call('liteMoveToSales',folderSel.value,m.uid,'INBOX');toast('Письмо перенесено в Sales (Входящие)');detail.replaceChildren(el('p','Перенесено'));await load()});
+      detail.replaceChildren(el('h3',p.subject||m.subject||''),el('p','От: '+(p.from||m.from||'')),mv,pre);
+    }catch(error){detail.replaceChildren(el('p',error.message))}
+  };
+  folderSel.onchange=load;
+  reload.onclick=()=>run(load);
+  call('liteFolders').then(fs=>{
+    folderSel.replaceChildren(...fs.map(f=>new Option(f.name||f.path,f.path)));
+    const inbox=fs.find(f=>/inbox|входящ/i.test((f.name||'')+' '+(f.path||'')));
+    if(inbox)folderSel.value=inbox.path;
+    return load();
+  }).catch(error=>{list.replaceChildren(el('p',error.message))});
+}
+{const b=document.getElementById('litemail');if(b)b.addEventListener('click',()=>run(()=>openLite()));}

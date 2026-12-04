@@ -2,7 +2,10 @@ const {app,BrowserWindow,ipcMain,safeStorage,dialog,Menu,shell}=require('electro
 const {AsyncLocalStorage}=require('node:async_hooks');const accountContext=new AsyncLocalStorage();const account=()=>accountContext.getStore()||'sales';const secondary=()=>account()==='mail';const profileDir=()=>app.getPath('userData')+(secondary()?'-mail-only':'');let win; const defaults={aiUrl:"https://api.provod.ai/v1/chat/completions",aiModel:"gpt-5-nano",aiPro:"gpt-5-mini",ecoIn:4000,ecoOut:1000,proIn:12000,proOut:3000,dayLimit:5,monthLimit:100,remindDays:3,senderName:"Шевченко Александр",personalFolder:"Шевченко",doneFolder:"Завершено",excluded:"Ордера",regions:"Санкт-Петербург\nЛенинградская область\nКрасноярский край\nСвердловская область\nХМАО\nКрым\nКировская область",interval:60,highlight:true,aiClassify:true}; const file=()=>path.join(profileDir(),'settings.json');
 function settings(){try{let s=JSON.parse(fs.readFileSync(file()));try{s.password=safeStorage.decryptString(Buffer.from(s.secret,'base64'))}catch{s.password='';s.credentialsError=true}delete s.secret;return {...defaults,...s}}catch{return secondary()?{...defaults,senderName:'',personalFolder:'',doneFolder:'',imap:'imap.mail.ru',ip:993,itls:true,smtp:'smtp.mail.ru',sp:465,stls:true,days:14}: {...defaults}}}
 
-const mailClient=require('./lib/mail-client').create({ImapFlow,getSettings:settings,accountKey:account,maxConnections:2});const imap=mailClient.imap;
+const mailClientFactory=require('./lib/mail-client');
+const mailClient=mailClientFactory.create({ImapFlow,getSettings:settings,accountKey:account,maxConnections:2});const imap=mailClient.imap;
+function liteSettings(){try{const p=path.join(app.getPath('userData')+'-mail-only','settings.json');const s=JSON.parse(fs.readFileSync(p));s.password=safeStorage.decryptString(Buffer.from(s.secret,'base64'));return s}catch{return null}}
+const liteClient=mailClientFactory.create({ImapFlow,getSettings:()=>{const s=liteSettings();if(!s||!s.user)throw Error('Второй ящик не настроен (настройте Mail.ru в отдельном профиле)');return {imap:s.imap,ip:s.ip,itls:s.itls,user:s.user,password:s.password}},accountKey:()=>'__lite',maxConnections:1});
 
 const handle=(n,f)=>ipcMain.handle(n,async(e,id,...a)=>{if(!['sales','mail'].includes(id))return {error:'Неизвестный аккаунт'};return accountContext.run(id,async()=>{try{return {data:await f(...a)}}catch(e){return {error:e.message}}})});
 const cacheFile=()=>path.join(profileDir(),'cache-v2.json');
@@ -36,3 +39,4 @@ require('./ipc/cache')({handle,db});
 require('./ipc/settings')({handle,settings,safeStorage,fs,profileDir,file,secondary});
 require('./ipc/crm')({handle,db,dialog,safeStorage,fs,path,profileDir,settings,getWin:()=>win});
 require('./ipc/misc')({handle,inspectInvoices});
+require('./ipc/lite')({handle,lite:{client:liteClient.imap,configured:()=>{try{const s=liteSettings();return !!(s&&s.user)}catch{return false}}},imap});
