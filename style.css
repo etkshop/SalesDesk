@@ -252,3 +252,24 @@ body.businessOpen aside{display:none}
 .invTabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px;flex-wrap:wrap}
 .invTabs button{border:1px solid var(--line);background:transparent;border-radius:6px;padding:6px 12px;cursor:pointer;color:var(--text)}
 .invTabs button.active{background:var(--selected);border-color:var(--accent);color:var(--accent)}
+
+/* 0.9.2: Организации — широкая таблица + панель деталей */
+.clientGrid{grid-template-columns:minmax(0,1fr) minmax(320px,420px)}
+.orgHead,.orgRow{grid-template-columns:minmax(160px,2.4fr) minmax(100px,1.2fr) minmax(90px,1fr) minmax(110px,1.4fr) minmax(100px,1.1fr) minmax(60px,.6fr)}
+.orgRow{cursor:pointer}
+.orgRow:hover{background:var(--hover)}
+.orgRow.active{background:var(--selected);box-shadow:inset 3px 0 0 var(--accent)}
+.orgRow span:last-child{text-align:right;color:var(--muted)}
+.orgHead span:last-child{text-align:right}
+
+/* 0.9.2: левое меню — иконки папок, активная папка, поповер «Ещё» */
+aside #folders button{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;color:var(--text)}
+.folderIcon{width:16px;flex:none;text-align:center;opacity:.6;font-size:13px}
+.folderName{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+aside #folders button:hover{background:var(--hover)}
+aside #folders button.active,body.businessOpen #folders .active{background:var(--selected);color:var(--accent);font-weight:600}
+aside #folders button.active .folderIcon{opacity:1;color:var(--accent)}
+aside #folders .folderCount{margin-left:auto}
+.morePop{position:fixed;left:64px;bottom:32px;z-index:10001;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 30px #0003;padding:6px;display:grid;gap:2px;min-width:230px}
+.morePop button{border:0;background:transparent;text-align:left;padding:9px 12px;border-radius:7px;cursor:pointer;color:var(--text)}
+.morePop button:hover{background:var(--selected)}
