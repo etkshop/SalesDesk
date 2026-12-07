@@ -279,3 +279,13 @@ aside #folders .folderCount{margin-left:auto}
 .regionHead{display:flex;flex-direction:column;gap:2px;margin-bottom:8px}
 .regionHead b{font-size:13px}
 .regionBlockLabel .clientToolbar{margin-top:8px}
+
+/* 0.9.7: SVG-иконки рейла и компактный «Пульт дня» */
+.rail svg{width:22px;height:22px;flex:none}
+.dayStrip{margin:0 0 12px}
+.dayStrip>summary{cursor:pointer;font-weight:600;color:var(--muted);padding:4px 0}
+.dayStrip .panel{padding:10px 12px;border:1px solid var(--line);border-radius:8px;margin:8px 0}
+.dayStrip .panel h3{margin:0 0 6px;font-size:13px}
+.dayStrip .invoiceLine{padding:6px 4px;gap:6px}
+.dayStrip .invoiceLine button{padding:4px 9px;font-size:12px}
+.dayStrip .invoiceLine small{font-size:11px}

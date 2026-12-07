@@ -237,7 +237,7 @@ function renderToday(d){
     const box=el('div','','panel');
     box.append(el('h3',title+' · '+items.length));
     if(!items.length)box.append(el('p','Нет','preview'));
-    for(const i of items)box.append(makeRow(i));
+    const cap=6;for(const i of items.slice(0,cap))box.append(makeRow(i));if(items.length>cap)box.append(el('p','и ещё '+(items.length-cap)+'…','preview'));
     return box;
   };
   d.append(block('К отгрузке (оплачено)',paid,(i)=>{
@@ -397,7 +397,7 @@ $('backup').onclick=()=>run(async()=>{await persist();if(await call('backup'))st
 
 for(let [id,title] of [['clients','Клиенты'],['invoices','Счета'],['usage','Расходы AI']]){let build=$(id).onclick;$(id).onclick=()=>{if(panels.has(title)&&id!=='clients'){switchWorkspace(title);if(id==='invoices')invoiceRedraw?.()}else build()}}
 
-const iconPaths={reply:'M9 10 4 15l5 5 M4 15h10a6 6 0 0 0 0-12',done:'M5 12l4 4L19 6',client:'M4 21V5h16v16 M8 9h2 M14 9h2 M8 13h2 M14 13h2 M10 21v-4h4v4',history:'M3 12a9 9 0 1 1 3 7 M3 5v7h7 M12 7v5l4 2'};
+const iconPaths={reply:'M9 10 4 15l5 5 M4 15h10a6 6 0 0 0 0-12',done:'M5 12l4 4L19 6',client:'M4 21V5h16v16 M8 9h2 M14 9h2 M8 13h2 M14 13h2 M10 21v-4h4v4',history:'M3 12a9 9 0 1 1 3 7 M3 5v7h7 M12 7v5l4 2',mail:'M3 6h18v12H3z M3 7l9 6 9-6',invoice:'M6 2h9l4 4v16H6z M9 12h6 M9 16h6 M9 8h3',calendar:'M4 5h16v15H4z M4 9h16 M8 3v4 M16 3v4',more:'M6 12h.01 M12 12h.01 M18 12h.01'};
 function decorateIcon(b,k,label){b.textContent='';let svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('width','19');svg.setAttribute('height','19');svg.setAttribute('fill','none');svg.setAttribute('stroke','currentColor');svg.setAttribute('stroke-width','1.6');svg.setAttribute('stroke-linecap','round');svg.setAttribute('stroke-linejoin','round');let path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',iconPaths[k]);svg.append(path);b.append(svg);b.title=label;b.setAttribute('aria-label',label);b.classList.add('iconButton');return b}function iconAction(k,label,fn){return decorateIcon(action('',fn),k,label)}
 function openContext(title){document.querySelector('.history')?.remove();let d=el('section','','history contextPanel');let top=el('div','','detailTop');top.append(el('h3',title),action('×',()=>{d.remove();document.body.classList.remove('historyOpen')}));d.append(top);document.body.append(d);document.body.classList.add('historyOpen');return d}function clientContext(address,p){
   let d=openContext('Клиент');
@@ -497,3 +497,5 @@ window.addEventListener("error",e=>{try{console.error("SDERR",e.message,e.error&
 {const mb=document.getElementById('railMoreBtn'),mp=document.getElementById('railMore');if(mb&&mp){mb.addEventListener('click',e=>{e.stopPropagation();mp.hidden=!mp.hidden});document.addEventListener('click',e=>{if(!mp.hidden&&!e.target.closest('#railMore,#railMoreBtn'))mp.hidden=true});document.addEventListener('keydown',e=>{if(e.key==='Escape')mp.hidden=true})}}
 
 {const sb=document.getElementById('saveRegionManagers'),rb=document.getElementById('resetRegionManagers');if(sb)sb.addEventListener('click',()=>run(async()=>{const v=(document.getElementById('regionManagersValue')||{}).value||'';await call('save',Object.assign({},cfg,{regionManagers:v}));cfg=await call('settings');applyRegionManagers(cfg);const st=document.getElementById('regionManagersStatus');if(st)st.textContent='Сохранено '+new Date().toLocaleTimeString('ru-RU');toast('Регионы сохранены')}));if(rb)rb.addEventListener('click',()=>renderRegionManagersGrid())}
+
+{const rm=[['mail','mail','Почта'],['invoices','invoice','Счета'],['clients','client','Организации'],['calendar','calendar','Календарь'],['railMoreBtn','more','Ещё']];for(const [id,k,label] of rm){const b=document.getElementById(id);if(b&&typeof decorateIcon==='function'&&iconPaths[k])decorateIcon(b,k,label)}}
