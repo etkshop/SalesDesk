@@ -40,4 +40,8 @@ require('./ipc/settings')({handle,settings,safeStorage,fs,profileDir,file,second
 require('./ipc/crm')({handle,db,dialog,safeStorage,fs,path,profileDir,settings,getWin:()=>win});
 require('./ipc/misc')({handle,inspectInvoices});
 require('./ipc/lite')({handle,lite:{client:liteClient.imap,configured:()=>{try{const s=liteSettings();return !!(s&&s.user)}catch{return false}}},imap});
-require('./ipc/payments')({handle});
+require('./ipc/payments')({handle});function startIdle(){if(secondary())return;const s=settings();if(s.user&&s.password){}else{return}
+const c=new ImapFlow({host:s.imap,port:Number(s.ip),secure:s.itls,auth:{user:s.user,pass:s.password},logger:false,connectionTimeout:20000,greetingTimeout:15000,socketTimeout:0});let done=false;
+c.on("error",function(){});c.on("close",function(){if(done===false)setTimeout(startIdle,20000)});
+(async function(){try{await c.connect();await c.mailboxOpen("INBOX");c.on("exists",function(d){try{if(win&&win.isDestroyed()===false)win.webContents.send("mail:new",{folder:"INBOX",count:(d&&d.count)||0})}catch(e){}})}catch(e){try{c.close()}catch(_){}setTimeout(startIdle,20000)}})()}
+app.whenReady().then(function(){setTimeout(startIdle,4000)});
