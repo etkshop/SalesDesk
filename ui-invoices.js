@@ -153,8 +153,7 @@ function openPalette(){
 }
 
 // Напоминания по счетам (просроченные «Ожидает оплаты»).
-function openReminders(){
-  const d=showBusiness('Напоминания по счетам');
+function renderReminders(d){
   const now=Date.now();
   const items=Object.values(store.invoices||{}).filter(i=>i.state==='Ожидает оплаты'&&i.due&&i.due<=now).sort((a,b)=>a.due-b.due);
   d.append(el('p','Просрочено счетов: '+items.length,'preview'));
@@ -167,6 +166,7 @@ function openReminders(){
     d.append(row);
   }
 }
+function openReminders(){const d=showBusiness('Напоминания по счетам');renderReminders(d)}
 {const btn=document.getElementById('reminders');if(btn)btn.addEventListener('click',()=>run(()=>openReminders()));}
 
 // Сопоставление образца счёта со списком номенклатуры правила (для предпросмотра).

@@ -223,3 +223,32 @@ main{margin-left:var(--rail)}
 .calNum{font-size:12px;color:var(--muted);font-weight:600}
 .calDay.today .calNum{color:var(--accent)}
 .calEvent{font-size:11px;text-align:left;border:1px solid var(--line);border-radius:6px;padding:3px 5px;background:var(--selected);color:var(--text);cursor:pointer}
+
+/* 0.9.1: нижняя панель (статус, очередь, непрочитанные, переключатель почт) */
+#status{display:flex;align-items:center;gap:12px;padding:4px 12px;height:26px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);background:var(--panel)}
+#status .statusGap{flex:1}
+#status .statusDue,#status #statusQueue,#status #statusUnread{white-space:nowrap;color:var(--muted)}
+#status #statusUnread{color:var(--accent);font-weight:600}
+.accountToggle{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:2px;position:relative}
+.accountToggle button{border:0;background:transparent;color:var(--muted);font-size:11px;padding:2px 12px;border-radius:999px;margin:0;cursor:pointer}
+.accountToggle button.active{background:var(--accent);color:#fff}
+
+/* 0.9.1: сетка «регион→менеджер» в настройках */
+.regionGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:8px}
+.regionCol{display:flex;flex-direction:column;gap:4px}
+.regionColTitle{font-weight:600;font-size:12px}
+.regionCol textarea{min-height:120px;font-size:12px}
+.fields label.regionBlockLabel{grid-column:1/-1}
+
+/* 0.9.1: полноширинный бизнес-раздел (скрываем столбец папок) */
+.businessOpen main{grid-template-columns:minmax(0,1fr)}
+body.businessOpen aside{display:none}
+.businessOpen #resize1{display:none}
+
+/* 0.9.1: календарь — аккуратнее */
+.calGrid{gap:5px}.calDay{min-height:96px}.calEvent{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+
+/* 0.9.1: вкладки внутри «Счета» (Реестр / Оплаты / Напоминания) */
+.invTabs{display:flex;gap:6px;margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:8px;flex-wrap:wrap}
+.invTabs button{border:1px solid var(--line);background:transparent;border-radius:6px;padding:6px 12px;cursor:pointer;color:var(--text)}
+.invTabs button.active{background:var(--selected);border-color:var(--accent);color:var(--accent)}
