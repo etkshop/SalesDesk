@@ -289,3 +289,7 @@ aside #folders .folderCount{margin-left:auto}
 .dayStrip .invoiceLine{padding:6px 4px;gap:6px}
 .dayStrip .invoiceLine button{padding:4px 9px;font-size:12px}
 .dayStrip .invoiceLine small{font-size:11px}
+
+.statusSync{width:9px;height:9px;border-radius:50%;background:var(--line);display:inline-block;margin-right:2px}
+.statusSync.on{background:var(--accent);animation:sdPulse 1s infinite}
+@keyframes sdPulse{0%{opacity:.35}50%{opacity:1}100%{opacity:.35}}
