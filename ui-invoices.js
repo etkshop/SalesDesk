@@ -131,7 +131,7 @@ function openPalette(){
     ['Написать письмо',()=>compose()],
     ['Входящие',()=>load('INBOX')],
     ['Счета',()=>$('invoices').onclick()],
-    ['Клиенты',()=>$('clients').onclick()],
+    ['Организации',()=>$('clients').onclick()],
     ['Настройки',()=>$('config').onclick()],
     ['Расходы AI',()=>$('usage').onclick()],
     ['Предварительные контакты',()=>$('prospects').onclick()]
