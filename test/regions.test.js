@@ -37,3 +37,10 @@ test('assignedManager: переопределение ответственных
   regions.regionManagersOverride = null;
   assert.equal(regions.assignedManager({ region: 'Санкт-Петербург' }), 'Александр');
 });
+
+test('assignedManager: сокращения регионов (обл/г/респ) и фолбэк по ИНН', () => {
+  assert.equal(regions.assignedManager({ region: 'Вологодская обл', inn: '3528234193' }), 'Общий регион');
+  assert.equal(regions.assignedManager({ region: 'Саратовская обл', inn: '6450941383' }), 'Александр');
+  assert.equal(regions.assignedManager({ region: 'г Москва', inn: '7710431565' }), 'Света и Лиля');
+  assert.equal(regions.assignedManager({ region: 'Несуществующий край', inn: '6600000000' }), 'Александр');
+});
