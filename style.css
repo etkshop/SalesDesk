@@ -317,3 +317,6 @@ aside #folders .folderCount{margin-left:auto}
 .st.paid{color:var(--success);font-weight:600}
 .st.warning{color:var(--warning);font-weight:600}
 .st.muted{opacity:.6}
+/* 0.9.17: карточка счёта — фиксированная панель справа */
+.invoiceDetail{position:fixed!important;right:0;top:58px;bottom:30px;width:min(440px,42vw);max-width:92vw;overflow:auto;background:var(--panel);border-left:1px solid var(--line);box-shadow:-12px 0 30px #0003;border-radius:12px 0 0 12px;padding:16px;z-index:50}
+.invoiceDetail .detailTop{position:sticky;top:0;background:var(--panel);padding-bottom:6px;z-index:1}
