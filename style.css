@@ -304,3 +304,16 @@ aside #folders .folderCount{margin-left:auto}
 .invCardSum{font-size:20px;font-weight:700}
 .invCardCount{font-size:12px;color:var(--muted)}
 .invOverview{display:block}
+.crumbs{font-size:12px;color:var(--muted);margin:6px 0 2px}
+.invTable{width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.invRow{display:grid;grid-template-columns:130px minmax(160px,2fr) 130px 150px 120px 100px minmax(220px,auto);gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line)}
+.invRow:last-child{border-bottom:0}
+.invRow>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.invHead{background:var(--panel);position:sticky;top:0;z-index:1;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+.invHead>span{cursor:pointer}
+.invRow:not(.invHead):hover{background:var(--hover);cursor:pointer}
+.invActs{display:flex;gap:6px;overflow:visible}
+.invActs button{padding:3px 8px;font-size:11px}
+.st.paid{color:var(--success);font-weight:600}
+.st.warning{color:var(--warning);font-weight:600}
+.st.muted{opacity:.6}
