@@ -297,3 +297,10 @@ aside #folders .folderCount{margin-left:auto}
 .invoiceLayout{display:flex;gap:16px;align-items:flex-start}
 .invoiceRows{overflow:visible}
 .invoiceDetail{position:sticky;top:0}
+.invCards{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px;margin:8px 0 4px}
+.invCard{text-align:left;border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:var(--panel);cursor:pointer;display:grid;gap:6px}
+.invCard:hover{border-color:var(--accent);background:var(--hover)}
+.invCardLabel{font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.4px}
+.invCardSum{font-size:20px;font-weight:700}
+.invCardCount{font-size:12px;color:var(--muted)}
+.invOverview{display:block}
