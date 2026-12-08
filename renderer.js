@@ -50,10 +50,10 @@ function renderPayments(d){
       let inv=null;
       for(const no of p.invoices||[]){const cand=invs.find(i=>normNum(i.number)===normNum(no));if(cand){inv=cand;break}}
       const mineOk=inv&&ownerOf(inv)==='Александр';
-      const same=inv?Math.abs(Number(p.amount||0)-Number(inv.sum||0))<0.01:false;
+      const amtKnown=(p.amount&&Number(p.amount)>0)?true:false;const same=inv?(amtKnown?(Math.abs(Number(p.amount||0)-Number(inv.sum||0))<0.01):null):false;
       const already=!!inv&&inv.state!=='Ожидает оплаты'&&inv.state!=='Отложен';
       if(mine.checked&&!mineOk)continue;
-      if(mineOk&&same&&!already)toShip++;
+      if(mineOk&&!already&&same!==false)toShip++;
       rows.push({p:p,inv:inv,same:same,already:already});
     }
     list.append(el('p','Оплат в отчёте: '+parsed.length+' · ваших к отгрузке: '+toShip,'preview'));
@@ -61,7 +61,7 @@ function renderPayments(d){
     const head=el('tr');for(const t of ['Дата','Сумма','Контрагент','Счёт (назначение)','Статус','Менеджер'])head.append(el('th',t));table.append(head);
     for(const row of rows){
       const p=row.p,inv=row.inv;
-      const st=!inv?'не найден':row.already?'оплачен ранее':(row.same?'совпало':'сумма ≠');
+      const st=(inv===null)?'не найден':(row.already?'оплачен ранее':(row.same===true?'совпало':(row.same===null?'без суммы':'сумма ≠')));
       const tr=el('tr');
       tr.append(el('td',p.bankDate||''),el('td',money(p.amount)),el('td',p.contractor||''),el('td',(p.invoices||[]).join(', ')+(inv?(' · '+inv.number):'')),el('td',st),el('td',inv?ownerOf(inv):''));
       table.append(tr);
@@ -73,9 +73,9 @@ function renderPayments(d){
       for(const p of parsed){
         let inv=null;for(const no of p.invoices||[]){const cand=invs.find(i=>normNum(i.number)===normNum(no));if(cand){inv=cand;break}}
         if(!inv)continue;if(ownerOf(inv)!=='Александр')continue;
-        if(Math.abs(Number(p.amount||0)-Number(inv.sum||0))>=0.01)continue;
+        const amtKnown=(p.amount&&Number(p.amount)>0)?true:false;if(amtKnown&&Math.abs(Number(p.amount)-Number(inv.sum||0))>=0.01)continue;
         if(inv.state!=='Ожидает оплаты'){skipped++;continue}
-        inv.state='Оплачен';inv.paidAmount=p.amount;inv.paidDate=p.bankDate||new Date().toISOString().slice(0,10);inv.paymentRef=p.contractor||'';inv.paidApplied=Date.now();store.paymentJournal??=[];store.paymentJournal.push({at:Date.now(),date:p.bankDate||"",amount:p.amount,contractor:p.contractor||"",invoice:inv.number});n++;
+        inv.state='Оплачен';inv.paidAmount=(amtKnown?p.amount:inv.sum);inv.paidDate=p.bankDate||new Date().toISOString().slice(0,10);inv.paymentRef=p.contractor||'';inv.paidApplied=Date.now();store.paymentJournal??=[];store.paymentJournal.push({at:Date.now(),date:p.bankDate||"",amount:p.amount,contractor:p.contractor||"",invoice:inv.number});n++;
       }
       store.paymentsLog??=[];
       store.paymentsLog.unshift({at:Date.now(),file:lastFile,applied:n,total:parsed.length});const cut=Date.now()-370*86400000;if(store.paymentJournal)store.paymentJournal=store.paymentJournal.filter(function(x){return new Date(x.at).getTime()>cut});
