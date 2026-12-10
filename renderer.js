@@ -398,24 +398,136 @@ function draw(){
   host.replaceChildren();totals.replaceChildren();
   const tl=function(label,items,cls){const b=el('div','',cls||'');b.append(el('small',label+' · '+items.length),el('strong',money(sum(items))));totals.append(b)};
   tl('Выставлено',all);tl('Оплачено',all.filter(function(i){return i.state==='Оплачен'||i.state==='Отгружен'}),'paid');tl('К отгрузке',all.filter(function(i){return i.state==='Оплачен'}));tl('Ожидают оплаты',all.filter(function(i){return i.state==='Ожидает оплаты'}),'warning');tl('Просрочено',all.filter(function(i){return i.state==='Ожидает оплаты'&&i.due&&i.due<=Date.now()}));
-  host.append(el('p','Найдено: '+list.length+' · Σ '+money(sum(list)),'preview'));
-  const table=el('div','','invTable');
-  const head=el('div','','invRow invHead');
-  const cols=[['num','№ счёта'],['buyer','Клиент'],['sum','Сумма'],['state','Статус'],['mgr','Менеджер'],['sent','Дата']];
-  for(const c of cols){const h=el('span',c[1]+(invSortKey===c[0]?(invSortDir>0?' ▲':' ▼'):''));h.onclick=function(){if(invSortKey===c[0])invSortDir=-invSortDir;else{invSortKey=c[0];invSortDir=1}draw()};head.append(h)}
-  head.append(el('span','Действия'));table.append(head);
-  for(const i of list){
-    const row=el('div','','invRow');
-    row.append(el('span',i.number||'','strong'),el('span',i.buyer||''),el('span',money(i.sum)),el('span',i.state,'st '+(i.state==='Оплачен'?'paid':(i.state==='Отменен'?'muted':'warning'))),el('span',ownerOf(i)),el('span',new Date(i.sent).toLocaleDateString('ru-RU')));
-    const acts=el('span','','invActs');
-    const b1=el('button','Отгрузить');b1.type='button';b1.onclick=function(e){e.stopPropagation();openShipDialog(i,draw)};acts.append(b1);
-    const b2=el('button','Отложить');b2.type='button';b2.onclick=function(e){e.stopPropagation();openSnoozeDialog(i,draw)};acts.append(b2);
-    const b3=el('button','Переписка');b3.type='button';b3.onclick=function(e){e.stopPropagation();invoiceSearch(i)};acts.append(b3);
-    row.append(acts);
-    row.onclick=function(){show(i)};
-    table.append(row);
+  if (invoiceGroup === 'День') {
+    // Группировка по дням - отображаем каждый счет отдельно
+    const table=el('div','','invTable');
+    const head=el('div','','invRow invHead');
+    const cols=[['num','№ счёта'],['buyer','Клиент'],['sum','Сумма'],['state','Статус'],['mgr','Менеджер'],['sent','Дата']];
+    for(const c of cols){const h=el('span',c[1]+(invSortKey===c[0]?(invSortDir>0?' ▲':' ▼'):''));h.onclick=function(){if(invSortKey===c[0])invSortDir=-invSortDir;else{invSortKey=c[0];invSortDir=1}draw()};head.append(h)}
+    head.append(el('span','Действия'));table.append(head);
+    for(const i of list){
+      const row=el('div','','invRow');
+      row.append(el('span',i.number||'','strong'),el('span',i.buyer||''),el('span',money(i.sum)),el('span',i.state,'st '+(i.state==='Оплачен'?'paid':(i.state==='Отменен'?'muted':'warning'))),el('span',ownerOf(i)),el('span',new Date(i.sent).toLocaleDateString('ru-RU')));
+      const acts=el('span','','invActs');
+      const b1=el('button','Отгрузить');b1.type='button';b1.onclick=function(e){e.stopPropagation();openShipDialog(i,draw)};acts.append(b1);
+      const b2=el('button','Отложить');b2.type='button';b2.onclick=function(e){e.stopPropagation();openSnoozeDialog(i,draw)};acts.append(b2);
+      const b3=el('button','Переписка');b3.type='button';b3.onclick=function(e){e.stopPropagation();invoiceSearch(i)};acts.append(b3);
+      row.append(acts);
+      row.onclick=function(){show(i)};
+      table.append(row);
+    }
+    if(list.length===0)host.append(el('p','Нет счетов по выбранным условиям','preview'));
+    host.append(table);
+  } else {
+    // Группировка по неделям, месяцам или клиентам
+    const groups = {};
+    const groupKey = (i) => {
+      if (invoiceGroup === 'Неделя') {
+        const d = new Date(i.sent);
+        d.setDate(d.getDate() - (d.getDay() + 6) % 7);
+        const end = new Date(d);
+        end.setDate(end.getDate() + 6);
+        return d.toLocaleDateString('ru-RU') + ' — ' + end.toLocaleDateString('ru-RU');
+      } else if (invoiceGroup === 'Месяц') {
+        const d = new Date(i.sent);
+        return d.toLocaleDateString('ru-RU', { month: 'long', year: 'numeric' });
+      } else if (invoiceGroup === 'Клиент') {
+        return i.buyer || 'Без клиента';
+      }
+      return 'Другое';
+    };
+
+    // Создаем группы
+    for (const i of list) {
+      const key = groupKey(i);
+      if (!groups[key]) {
+        groups[key] = [];
+      }
+      groups[key].push(i);
+    }
+
+    // Сортировка групп для отображения
+    const groupNames = Object.keys(groups).sort((a, b) => {
+      if (invoiceGroup === 'Неделя') {
+        const d1 = new Date(a.split(' — ')[0]);
+        const d2 = new Date(b.split(' — ')[0]);
+        return d1 - d2;
+      } else if (invoiceGroup === 'Месяц') {
+        // Сортировка по году и месяцу
+        const [month1, year1] = a.split(' ');
+        const [month2, year2] = b.split(' ');
+        const monthNames = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+        const m1 = monthNames.indexOf(month1);
+        const m2 = monthNames.indexOf(month2);
+        if (year1 !== year2) return year1 - year2;
+        return m1 - m2;
+      } else if (invoiceGroup === 'Клиент') {
+        return a.localeCompare(b);
+      }
+      return 0;
+    });
+
+    // Отображаем группы
+    for (const groupName of groupNames) {
+      const groupList = groups[groupName];
+      const groupContainer = el('details', '', 'invoiceGroup');
+      groupContainer.open = true;
+      
+      const summary = el('summary', `${groupName} (${groupList.length} счетов)`, 'invoiceGroupSummary');
+      groupContainer.append(summary);
+      
+      const groupTable = el('div', '', 'invTable');
+      const groupHead = el('div', '', 'invRow invHead');
+      const cols=[['num','№ счёта'],['buyer','Клиент'],['sum','Сумма'],['state','Статус'],['mgr','Менеджер'],['sent','Дата']];
+      for(const c of cols){
+        const h=el('span',c[1]+(invSortKey===c[0]?(invSortDir>0?' ▲':' ▼'):''));
+        h.onclick=function(){
+          if(invSortKey===c[0])invSortDir=-invSortDir;
+          else{
+            invSortKey=c[0];
+            invSortDir=1
+          }
+          draw()
+        };
+        groupHead.append(h)
+      }
+      groupHead.append(el('span','Действия'));
+      groupTable.append(groupHead);
+      
+      for(const i of groupList){
+        const row=el('div','','invRow');
+        row.append(
+          el('span',i.number||'','strong'),
+          el('span',i.buyer||''),
+          el('span',money(i.sum)),
+          el('span',i.state,'st '+(i.state==='Оплачен'?'paid':(i.state==='Отменен'?'muted':'warning'))),
+          el('span',ownerOf(i)),
+          el('span',new Date(i.sent).toLocaleDateString('ru-RU'))
+        );
+        const acts=el('span','','invActs');
+        const b1=el('button','Отгрузить');b1.type='button';b1.onclick=function(e){
+          e.stopPropagation();
+          openShipDialog(i,draw)
+        };
+        acts.append(b1);
+        const b2=el('button','Отложить');b2.type='button';b2.onclick=function(e){
+          e.stopPropagation();
+          openSnoozeDialog(i,draw)
+        };
+        acts.append(b2);
+        const b3=el('button','Переписка');b3.type='button';b3.onclick=function(e){
+          e.stopPropagation();
+          invoiceSearch(i)
+        };
+        acts.append(b3);
+        row.append(acts);
+        row.onclick=function(){show(i)};
+        groupTable.append(row);
+      }
+      groupContainer.append(groupTable);
+      host.append(groupContainer);
+    }
   }
-  if(list.length===0)host.append(el('p','Нет счетов по выбранным условиям','preview'));
   host.append(table);
   if(chosen&&all.indexOf(chosen)>=0)show(chosen);else{chosen=null;detail.hidden=true}
 }
@@ -551,7 +663,7 @@ try{const pq=document.getElementById("pauseQueue");if(pq)pq.addEventListener("cl
 try{const rf=document.getElementById("reanalyzeFolder");if(rf)rf.addEventListener("click",function(){run(async function(){const f=folder;const rows=store.rows[f]||[];store.crmScanned??={};store.invoiceScanned??={};for(const m of rows){const id=m.messageId||key(f,m.uid);delete store.crmScanned[id];delete store.invoiceScanned[id]}enqueueRows(f,rows);await persist();status("Переанализ папки: "+rows.length)})})}catch(e){}
 try{const ep=document.getElementById("exportPayments");if(ep)ep.addEventListener("click",function(){run(async function(){const jn=store.paymentJournal||[];const rows=[["Дата","Сумма","Контрагент","Счёт"].join(";")];for(const x of jn)rows.push([String(x.date||""),String(x.amount||""),String(x.contractor||""),String(x.invoice||"")].join(";"));const ok=await call("invoiceExportCsv",rows.join(String.fromCharCode(10)));if(ok)status("Оплаты сохранены в CSV")})})}catch(e){}
 try{window.addEventListener("beforeunload",function(){try{persistNow(false)}catch(e){}});document.addEventListener("visibilitychange",function(){if(document.hidden){try{persistNow(false)}catch(e){}}})}catch(e){}
-function invLastNum(s){const m=String(s||"").match(/[0-9]+/g);return m?m[m.length-1]:""}
+function invLastNum(s){const m=String(s||"").match(/[0-9]+/g);return m?String(Number(m[m.length-1])):""}
 function invMatch(a,b){const ka=invLastNum(a),kb=invLastNum(b);return !!(ka&&kb&&ka===kb)}
 function normName(s){return String(s||"").toLowerCase().replace(/[^0-9a-zа-я]+/g," ").replace(/\b(ooo|ооо|ao|ао|оао|зао|пао|ип|llc|ltd)\b/g," ").replace(/\s+/g," ").trim()}
 function nameMatch(a,b){const x=normName(a),y=normName(b);if(x.length===0||y.length===0)return false;return (x.indexOf(y)>=0)||(y.indexOf(x)>=0)}

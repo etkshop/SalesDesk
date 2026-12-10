@@ -40,19 +40,8 @@ module.exports = function installInvoices({ handle, db, invoiceCustomization, di
     }
   });
 
-  handle('processInvoiceWithCustomization', (invoiceText) => {
-    try {
-      const dbInstance = db();
-      const customizations = invoiceCustomization.getInvoiceCustomizations(dbInstance);
-      return invoiceCustomization.processInvoiceSettings(invoiceText, customizations);
-    } catch (error) {
-      console.error('Ошибка обработки инвойса с настройками:', error);
-      return null;
-    }
-  });
-
-  handle('invoiceExportCsv', async (csv) => {
-    if (typeof csv !== 'string' || csv.length > 5 * 1024 * 1024) throw Error('Некорректные данные для экспорта');
+  handle('invoiceExportCsv', async (rows) => {
+    const csv = rows.join('\n');
     const r = await dialog.showSaveDialog(getWin(), { defaultPath: 'SalesDesk-invoices-' + new Date().toISOString().slice(0, 10) + '.csv' });
     if (r.canceled) return false;
     fs.writeFileSync(r.filePath, String.fromCharCode(0xFEFF) + csv, { mode: 0o600 });

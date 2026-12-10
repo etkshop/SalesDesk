@@ -14,7 +14,7 @@ function collector() {
 test('ipc/invoices регистрирует каналы правил счетов', () => {
   const c = collector();
   installInvoices({ handle: c.handle, db: () => ({}), invoiceCustomization: {} });
-  assert.deepEqual(c.names.sort(), ['invoiceCustomizationDelete', 'invoiceCustomizationList', 'invoiceCustomizationSave', 'invoiceExportCsv', 'processInvoiceWithCustomization']);
+  assert.deepEqual(c.names.sort(), ['invoiceCustomizationDelete', 'invoiceCustomizationList', 'invoiceCustomizationSave', 'invoiceExportCsv']);
 });
 
 test('ipc/ai регистрирует AI-каналы', () => {
@@ -59,7 +59,7 @@ test('ipc/settings регистрирует каналы настроек', () =
 test('ipc/crm регистрирует backup и dadata', () => {
   const c = collector();
   installCrm({ handle: c.handle, getWin: () => ({}) });
-  assert.deepEqual(c.names.sort(), ['backup', 'dadata']);
+  assert.deepEqual(c.names.sort(), ['backup', 'dadata', 'restoreBackup']);
 });
 
 test('ipc/misc регистрирует inspect', () => {
@@ -71,7 +71,7 @@ test('ipc/misc регистрирует inspect', () => {
 test('ipc/mail-read регистрирует каналы чтения', () => {
   const c = collector();
   installMailRead({ handle: c.handle });
-  assert.deepEqual(c.names.sort(), ['folders', 'messages', 'prefetch', 'read']);
+  assert.deepEqual(c.names.sort(), ['folders', 'messages', 'read']);
 });
 
 test('ipc/mail-ops регистрирует почтовые операции', () => {

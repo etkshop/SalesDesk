@@ -38,7 +38,6 @@ require('./ipc/mail-ops')({handle,imap,attachments,attachmentJobs,inspectInvoice
 require('./ipc/cache')({handle,db});
 require('./ipc/settings')({handle,settings,safeStorage,fs,profileDir,file,secondary});
 require('./ipc/crm')({handle,db,dialog,safeStorage,fs,path,profileDir,settings,getWin:()=>win});
-require('./ipc/misc')({handle,inspectInvoices});
 require('./ipc/lite')({handle,lite:{client:liteClient.imap,configured:()=>{try{const s=liteSettings();return !!(s&&s.user)}catch{return false}}},imap});
 require('./ipc/payments')({handle});function startIdle(){if(secondary())return;const s=settings();if(s.user&&s.password){}else{return}
 const c=new ImapFlow({host:s.imap,port:Number(s.ip),secure:s.itls,auth:{user:s.user,pass:s.password},logger:false,connectionTimeout:20000,greetingTimeout:15000,socketTimeout:0});let done=false;
