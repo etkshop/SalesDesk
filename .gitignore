@@ -1,14 +1,9 @@
-node_modules/
-dist/
+config.local.php
 .env
 .env.*
-settings.json
-ai-key
-*.sqlite*
-cache-v2.json*
-ai-ledger.json
+!.env.example
+*.log
 .DS_Store
-
-# OCR language data (runtime, не коммитить)
-*.traineddata
-*.traineddata.gz
+__MACOSX/
+*.zip
+*.bak
