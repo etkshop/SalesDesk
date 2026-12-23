@@ -10,7 +10,7 @@ let listRequest = 0;
 function loadMonthList() {
     const y = calendarDate.getFullYear(), m = calendarDate.getMonth(), all = contentMode !== "month";
     const el = $('#month-task-list').empty().append($('<p>').text('Загрузка…')), request = ++listRequest;
-    return apiPost({ action: 'month_content', start: all ? '1000-01-01' : localDate(new Date(y, m, 1)), end: all ? '9999-12-31' : localDate(new Date(y, m + 1, 0)), platform: currentPlatformFilter }).done(items => {
+    return apiPost({ action: 'month_content', start: all ? '1000-01-01' : localDate(new Date(y, m, 1)), end: all ? '9999-12-31' : localDate(new Date(y, m + 1, 0)), platform: currentPlatformFilter },true,12000).done(items => {
         if (request !== listRequest)
             return;
         el.empty();

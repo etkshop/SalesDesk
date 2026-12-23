@@ -1,4 +1,4 @@
-import { songMaterialActions } from './songs.js?v=3.0.8';
+import { songMaterialActions } from './songs.js?v=3.0.12';
 import { saveForm, registerDialogSnapshot, resetDialogBaseline } from './dialogs.js?v=3.0.7';
 import { cueText, renderCue } from './cue.js?v=3.0.7';
 // public/modules/setlists.js

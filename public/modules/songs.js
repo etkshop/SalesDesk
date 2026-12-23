@@ -70,7 +70,7 @@ export function loadSongs() {
         return;
     }
     if (!allSongsData.length) status('Загрузка репертуара…');
-    return apiPost({action:'list'},true).done(data => {
+    return apiPost({action:'list'},true,12000).done(data => {
         if (generation !== loadGeneration || !Array.isArray(data)) return;
         allSongsData = data;
         renderSongs();

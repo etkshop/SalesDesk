@@ -77,7 +77,7 @@ $router->add('home_overview', function() {
         (SELECT COUNT(*) FROM setlists) AS setlists,
         (SELECT COUNT(*) FROM concerts WHERE date>=?) AS concerts,
         (SELECT COUNT(*) FROM content WHERE is_done=0 AND (stage IS NULL OR stage<>'published')) AS tasks",[$today]);
-    $concerts=$db->fetchAll("SELECT c.id,c.name,c.date,c.time,c.soundcheck_time,c.status,c.contacts,c.comment,c.setlist_id,s.name AS setlist_name
+    $concerts=$db->fetchAll("SELECT c.id,c.name,c.date,c.time,c.soundcheck_time,c.status,c.fee,c.contacts,c.comment,c.setlist_id,s.name AS setlist_name
         FROM concerts c LEFT JOIN setlists s ON s.id=c.setlist_id WHERE c.date>=?
         ORDER BY c.date,c.time,c.id LIMIT 5",[$today]);
     $tasks=$db->fetchAll("SELECT id,topic,date,time FROM content WHERE is_done=0 AND (stage IS NULL OR stage<>'published')
