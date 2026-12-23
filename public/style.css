@@ -1449,3 +1449,67 @@ html{background:var(--c-bg)}
 .modal-content input[type=checkbox],.modal-content input[type=radio]{accent-color:#6556ca}
 @media(max-width:380px){.bottom-nav .nav-item{padding-inline:1px}.nav-label{font-size:9px}.song-material-actions button{font-size:.72rem}.filters302{grid-template-columns:1fr}.stage-header309 .stage-top strong{flex-basis:100%}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* 3.0.13: compact actions and collapsed repertoire filters */
+.rider-icon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:22px;height:22px;vertical-align:middle}
+.rider-icon svg{display:block;width:100%;height:100%}
+.icon-action313{position:relative;display:inline-flex!important;align-items:center;justify-content:center;gap:4px;box-sizing:border-box;min-width:44px;min-height:44px;width:44px;height:44px;padding:0!important;margin:0!important;border:1px solid var(--c-border);border-radius:10px;background:var(--soft);color:var(--c-text);cursor:pointer;flex:none}
+.icon-action313.danger-action{color:var(--c-danger)!important}
+.icon-action313:disabled{opacity:.55;cursor:wait}
+.repertoire-toolbar313{padding:10px!important;margin-bottom:12px}
+.search-row313{display:flex;align-items:center;gap:8px}
+.search-field313{display:flex;align-items:center;min-width:0;flex:1;background:var(--c-card);border:1px solid var(--c-border);border-radius:10px;padding-left:10px;color:var(--c-muted)}
+.search-field313:focus-within{border-color:var(--c-primary)}
+#search-input{margin:0!important;min-width:0}
+.search-field313 #search-input{border:0!important;box-shadow:none;background:transparent!important;color:var(--c-text);height:44px;padding:8px!important}
+#filter-toggle313.has-filters313{border-color:var(--c-primary);color:var(--c-primary)}
+#filter-count313{position:absolute;top:2px;right:3px;min-width:14px;font-size:10px;font-weight:700}
+#filter-panel313[hidden],#filter-active313[hidden],#filter-count313[hidden],#clear-repertoire-filters[hidden]{display:none!important}
+.repertoire-filter-summary{margin:3px 0 0;min-height:26px;font-size:.8rem}
+#clear-repertoire-filters{background:none;border:0;padding:0 6px;min-height:44px;color:var(--c-primary)}
+#filter-active313{font-size:.78rem;color:var(--c-primary);overflow-wrap:anywhere}
+#filter-panel313{margin-top:8px;padding-top:8px;border-top:1px solid var(--c-border)}
+.filter-label313{display:block;font-size:.78rem;color:var(--c-muted);margin:7px 0 4px}
+#filter-panel313 .filter-chips,#filter-panel313 .zone-tabs{flex-wrap:wrap;overflow:visible;margin:0;gap:5px;padding:0}
+#filter-panel313 button{min-height:44px;padding:6px 10px;font-size:.8rem}
+#filter-panel313 #ready-filter{width:100%}
+.song-material-actions{display:flex;justify-content:flex-end;gap:5px;padding:0 10px 6px}
+.song-material-actions .icon-action313{border-color:transparent;background:transparent;width:44px;height:44px;color:var(--c-muted)}
+.song-material-actions .has-material{color:var(--c-primary);background:var(--soft)}
+.song-material-actions .material-state313{position:absolute;right:1px;bottom:2px;width:13px;height:13px;border-radius:50%;background:var(--c-card)}
+.repertoire-card .track-head{min-height:52px;padding:9px 10px 2px;gap:8px}
+.repertoire-card .track-indicator{height:30px}
+.repertoire-card .track-name,.repertoire-card .track-meta{gap:1px}
+.track-body .song-material-actions{padding:0}
+.concert-card{padding:12px!important}
+.concert-card .setlist-header{display:flex!important;flex-direction:column;align-items:stretch;gap:5px}
+.concert-card .setlist-info{width:100%;min-width:0}
+.concert-card .concert-heading{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.concert-card .concert-date-box{width:54px;min-width:54px;min-height:58px;padding:4px 6px;display:grid;align-content:center;gap:0}
+.concert-card .concert-date-box strong{font-size:1.55rem;line-height:1.1}
+.concert-title313{flex:1;min-width:0}
+.concert-card .setlist-title-row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.concert-card .setlist-title-row h4{margin:0;overflow-wrap:anywhere}
+.concert-card .status-badge{font-size:.69rem;padding:3px 7px}
+.concert-times313{display:flex;gap:12px;flex-wrap:wrap;padding:6px 0;border-top:1px solid var(--c-border)}
+.concert-time313{display:inline-flex;align-items:center;gap:6px;font-size:.88rem}
+.concert-time313 .rider-icon{color:var(--c-muted);width:18px;height:18px}
+.concert-setlist313{display:flex;align-items:center;gap:7px;width:100%;min-width:0;text-align:left;background:transparent;color:var(--c-muted);border:0;padding:5px 0;font:inherit;font-size:.83rem}
+button.concert-setlist313{min-height:44px;cursor:pointer}
+.concert-setlist313 span:not(.rider-icon){flex:1;min-width:0;overflow-wrap:anywhere}
+.concert-setlist313 .rider-icon{width:18px;height:18px}
+.concert-card details{margin:2px 0 5px}
+.concert-card details summary{min-height:44px;display:list-item;padding:8px 0;font-size:.83rem;color:var(--c-muted)}
+.concert-main313,.concert-tools313,.setlist-tools313{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.concert-main313{padding-top:5px}
+.concert-main313 .stage-launch,.setlist-tools313 .stage-launch{display:flex;align-items:center;justify-content:center;gap:5px;min-width:90px;flex:1;margin:0!important;padding:8px!important;font-size:.9rem}
+.concert-main313 .icon-action313:has(.task-count313){width:auto;padding:0 7px!important}
+.task-count313{font-size:.72rem;font-variant-numeric:tabular-nums}
+.concert-tools313{justify-content:flex-end;padding-top:5px;border-top:1px solid var(--c-border)}
+.concert-tools313 .icon-action313,.setlist-tools313 .icon-action313{border-color:transparent;background:transparent}
+#screen-setlists .setlist-header{display:grid!important;grid-template-columns:minmax(0,1fr) 44px!important;gap:5px;align-items:center}
+#screen-setlists .setlist-header>.setlist-info{grid-column:1;grid-row:1;min-width:0}
+#screen-setlists .setlist-expand313{grid-column:2;grid-row:1}
+#screen-setlists .setlist-expand313[aria-expanded=true] svg{transform:rotate(180deg)}
+#screen-setlists .setlist-tools313{grid-column:1/-1;grid-row:2}
+@media(max-width:360px){.concert-card{padding:9px!important}.concert-main313,.setlist-tools313,.concert-tools313{gap:3px}.setlist-tools313 .stage-launch{flex-basis:100%}}

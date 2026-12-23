@@ -1,6 +1,7 @@
+import { icon, iconButton } from './icons.js?v=3.0.13';
 import { saveForm, toast } from './dialogs.js?v=3.0.7';
 // public/modules/concerts.js
-import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
+import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.13';
 import { apiPost, formatDateRu } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
 let concertPeriod = "future", concertData = [], concertLoad = 0;
@@ -53,9 +54,10 @@ function renderConcerts(data, offline = false) {
         const soundcheckStr = concert.soundcheck_time ? concert.soundcheck_time.slice(0, 5) : '—';
         const day = new Date(concert.date + 'T12:00:00');
         const dateBox = $('<div>').addClass('concert-date-box').append($('<strong>').text(Number.isNaN(day.getTime()) ? '—' : day.getDate()), $('<small>').text(Number.isNaN(day.getTime()) ? '' : day.toLocaleDateString('ru-RU', { month: 'short' })));
-        info.append($('<div>').addClass('concert-heading').append(dateBox, $('<div>').append(titleRow, $('<small>').text(formatDateRu(concert.date)))));
+        info.append($('<div>').addClass('concert-heading').append(dateBox, $('<div>').addClass('concert-title313').append(titleRow, $('<small>').text(formatDateRu(concert.date)))));
         const line = (label, value) => $('<div>').addClass('concert-line').append($('<span>').text(label), $('<strong>').text(value));
-        info.append(line('Саундчек', soundcheckStr), line('Начало', timeStr));
+        const timeChip=(name,label,value)=>$('<span>').addClass('concert-time313').attr('aria-label',label+': '+value).attr('title',label).append(icon(name),$('<strong>').text(value));
+        info.append($('<div>').addClass('concert-times313').append(timeChip('headphones','Саундчек',soundcheckStr),timeChip('clock','Начало',timeStr)));
         const details = $('<details>').append($('<summary>').text('Подробнее'));
         if (concert.fee)
             details.append(line('Гонорар', String(concert.fee).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')));
@@ -72,39 +74,26 @@ function renderConcerts(data, offline = false) {
             })
                 .text(concert.comment)));
         }
-        const setlistRow = $('<div>').addClass('setlist-date-row');
-        if (concert.setlist_id && concert.setlist_name) {
-            if (!offline) {
-                setlistRow.append($('<a href="#">').addClass('setlist-link').text(' ' + concert.setlist_name)
-                    .on('click', e => { e.preventDefault(); e.stopPropagation(); window.setPendingSetlistId(concert.setlist_id); window.goToScreen('setlists'); }));
-            }
-            else
-                setlistRow.text(' ' + concert.setlist_name);
+        const setName=(concert.setlist_name || 'Без названия')+' · '+(concert.song_count || 0)+' песен';
+        if(concert.setlist_id && !offline){
+            info.append($('<button type="button">').addClass('concert-setlist313').append(icon('list'),$('<span>').text(setName),icon('chevron')).on('click',()=>{window.setPendingSetlistId(concert.setlist_id);window.goToScreen('setlists');}));
+        }else info.append($('<div>').addClass('concert-setlist313').append(icon('list'),$('<span>').text(concert.setlist_id?setName:'Сетлист не выбран')));
+        if(details.children().length>1)info.append(details);
+        if(!offline){
+            const main=$('<div>').addClass('concert-main313');
+            if(concert.setlist_id)main.append($('<button type="button">').addClass('stage-launch').append(icon('play'),$('<span>').text('На сцену')).on('click',()=>window.openStage(concert.setlist_id,concert.name)),
+                iconButton('offline','Подготовить без сети',()=>window.prepareStage(concert.setlist_id,concert.name)));
+            const count=Number(concert.task_count)||0,pending=Number(concert.pending_task_count)||0;
+            main.append(iconButton('tasks','Связанные задачи: '+count+'; в работе: '+pending,()=>showConcertTasks(concert)).append($('<span>').addClass('task-count313').text(pending+'/'+count)));
+            info.append(main);
         }
-        else
-            setlistRow.text(' Сетлист не выбран');
-        details.append(setlistRow);
-        if(concert.setlist_id) info.append($('<div>').addClass('concert-task-summary').text('Сетлист: '+(concert.setlist_name || 'Без названия')+' · '+(concert.song_count || 0)+' песен'));
-        else info.append($('<div>').addClass('concert-task-summary').text('Сетлист не выбран'));
-        info.append(details);
-        if(!offline) info.append($('<button type="button">').addClass('concert-create-task').text('Связанные задачи: '+(concert.task_count || 0)+' · в работе: '+(concert.pending_task_count || 0)).on('click',()=>showConcertTasks(concert)));
-        if (concert.setlist_id && !offline)
-            info.append($("<button>").addClass("stage-launch").text("На сцену").on("click", () => window.openStage(concert.setlist_id, concert.name)),
-                $('<button type="button">').addClass('concert-create-task').text('Подготовить без сети').on('click',()=>window.prepareStage(concert.setlist_id,concert.name)));
-        if (isConfirmed && !offline)
-            info.append($('<button type="button">').addClass('concert-create-task').text('+ Создать задачу').on('click', e => {
-                e.stopPropagation();
-                window.openContentModal({ concert_id: concert.id, concert_name: concert.name, concert_date: concert.date, topic: 'Выложить анонс', platform: 'vk', type: 'пост' }, todayKey());
-            }));
         header.append(info);
         if (!offline) {
-            const actionsWrap = $('<div>').addClass('header-actions');
-            actionsWrap.append($('<button>').text('Копировать').addClass('btn-share-setlist').on('click', e => { e.stopPropagation(); shareConcert(concert); }), $('<button>').text('Изменить').addClass('btn-edit-setlist').on('click', e => { e.stopPropagation(); openConcertModal(concert); }), $('<button>').text('Удалить').addClass('btn-delete-setlist').on('click', e => {
-                e.stopPropagation();
-                if (confirm('Удалить концерт?'))
-                    apiPost({ action: 'delete_concert', id: concert.id }).done(() => loadConcerts());
-            }));
-            if (concert.setlist_id) actionsWrap.append(createSetlistDownloadButton(concert.setlist_id));
+            const actionsWrap=$('<div>').addClass('concert-tools313').attr({'role':'group','aria-label':'Действия с концертом'});
+            if(isConfirmed)actionsWrap.append(iconButton('addTask','Создать задачу',()=>window.openContentModal({concert_id:concert.id,concert_name:concert.name,concert_date:concert.date,topic:'Выложить анонс',platform:'vk',type:'пост'},todayKey())));
+            actionsWrap.append(iconButton('copy','Копировать концерт',()=>shareConcert(concert)),iconButton('edit','Изменить концерт',()=>openConcertModal(concert)));
+            if(concert.setlist_id)actionsWrap.append(createSetlistDownloadButton(concert.setlist_id));
+            actionsWrap.append(iconButton('trash','Удалить концерт',()=>{if(confirm('Удалить концерт «'+concert.name+'»?'))apiPost({action:'delete_concert',id:concert.id}).done(()=>loadConcerts());},'danger-action'));
             header.append(actionsWrap);
         }
         card.append(header);

@@ -1,8 +1,9 @@
-import { songMaterialActions } from './songs.js?v=3.0.12';
+import { icon, iconButton } from './icons.js?v=3.0.13';
+import { songMaterialActions } from './songs.js?v=3.0.13';
 import { saveForm, registerDialogSnapshot, resetDialogBaseline } from './dialogs.js?v=3.0.7';
 import { cueText, renderCue } from './cue.js?v=3.0.7';
 // public/modules/setlists.js
-import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
+import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.13';
 import { apiPost } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
 let allSetlistsTemplates = [];
@@ -63,14 +64,12 @@ function renderSetlists(data, offline = false) {
         info.append($('<h4>').text(setlist.name));
         info.append($('<div>').addClass('setlist-date-row')
             .text(setlist.song_count + ' песен' + (setlist.used_in_concerts > 0 ? ' · Концертов: ' + setlist.used_in_concerts : '')));
-        const actionsWrap = $('<div>').addClass('header-actions');
+        const actionsWrap = $('<div>').addClass('setlist-tools313');
         if (!offline)
-            actionsWrap.append($('<button type="button">').addClass('stage-launch').text('На сцену').on('click', e => { e.stopPropagation(); window.openStage(setlist.id, setlist.name); }),
-                $('<button type="button">').text('Подготовить без сети').on('click',e=>{e.stopPropagation();window.prepareStage(setlist.id,setlist.name);}));
+            actionsWrap.append($('<button type="button">').addClass('stage-launch').append(icon('play'),$('<span>').text('На сцену')).on('click',e=>{e.stopPropagation();window.openStage(setlist.id,setlist.name);}),
+                iconButton('offline','Подготовить без сети',e=>{e.stopPropagation();window.prepareStage(setlist.id,setlist.name);}));
         if (!offline) {
-            actionsWrap.append($('<button>').text('✎').addClass('btn-edit-setlist')
-                .on('click', e => { e.stopPropagation(); openTemplateModal(setlist); }), $('<button>').text('✕').addClass('btn-delete-setlist')
-                .on('click', e => {
+            actionsWrap.append(iconButton('edit','Изменить сетлист',e=>{e.stopPropagation();openTemplateModal(setlist);}),iconButton('trash','Удалить сетлист',e=>{
                 e.stopPropagation();
                 if (confirm('Удалить шаблон?')) {
                     apiPost({ action: 'delete_template', id: setlist.id }).done(res => {
@@ -80,11 +79,11 @@ function renderSetlists(data, offline = false) {
                             alert(res.error || 'Ошибка удаления');
                     });
                 }
-            }));
+            },'danger-action'));
         }
         if (!offline) actionsWrap.append(createSetlistDownloadButton(setlist.id));
-        actionsWrap.append($('<span>').addClass('expand-chevron').text('▾'));
-        header.append(info, actionsWrap);
+        const expand=iconButton('chevron','Показать песни',()=>header.trigger('click')).addClass('setlist-expand313').attr('aria-expanded','false');
+        header.append(info,expand,actionsWrap);
         const body = $('<div>').addClass('setlist-body');
         body.append($('<div>').addClass('setlist-songs-list-inline'));
         card.append(header, body);
@@ -92,6 +91,7 @@ function renderSetlists(data, offline = false) {
             if ($(e.target).closest('button').length)
                 return;
             card.toggleClass('expanded');
+            expand.attr({'aria-expanded':String(card.hasClass('expanded')),'aria-label':card.hasClass('expanded')?'Свернуть песни':'Показать песни','title':card.hasClass('expanded')?'Свернуть песни':'Показать песни'});
             if (card.hasClass('expanded') && body.find('.setlist-songs-list-inline').children().length === 0 && !offline) {
                 apiPost({ action: 'get_template_songs', id: setlist.id }).done(res => {
                     const songsList = body.find('.setlist-songs-list-inline');

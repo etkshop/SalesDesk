@@ -1,3 +1,4 @@
+import { icon, iconButton, labelIcon } from './icons.js?v=3.0.13';
 import { saveForm } from './dialogs.js?v=3.0.7';
 import { cueText, renderCue, openCue, initCue } from './cue.js?v=3.0.7';
 // public/modules/songs.js
@@ -41,8 +42,9 @@ export function songMaterialActions(song, repaint = () => {}) {
     const redraw = () => {
         for (const [button,field,label] of buttons) {
             const present = !!String(song[field] || '').trim();
-            button.toggleClass('has-material',present).text(label + (present ? ' ✓' : ' +'))
-                .attr('aria-label',(present ? 'Изменить ' : 'Добавить ') + label.toLowerCase() + ' — ' + song.name);
+            const description=label+' — '+(present?'заполнено, изменить':'не заполнено, добавить')+' — '+song.name;
+            labelIcon(button,field,description).toggleClass('has-material',present)
+                .append(icon(present?'check':'plus').addClass('material-state313'));
         }
     };
     for (const [field,label,open] of [
@@ -111,8 +113,7 @@ function createRow(song) {
     if (song.comment)
         body.append($('<small>').text('Комментарий'), $('<div>').addClass('track-comment').text(song.comment));
     const actions = $('<div>').addClass('track-actions');
-    actions.append($('<button type="button">').text('Изменить').on('click', () => openEditSongModal(song)), $('<button type="button">').addClass('danger-action').text('Удалить').on('click', () => { if (confirm('Удалить песню «' + song.name + '»?'))
-        apiPost({ action: 'delete', id: song.id }).done(() => loadSongs()); }));
+    actions.append(iconButton('edit','Изменить песню',()=>openEditSongModal(song)),iconButton('trash','Удалить песню',()=>{if(confirm('Удалить песню «'+song.name+'»?'))apiPost({action:'delete',id:song.id}).done(()=>loadSongs());},'danger-action'));
     body.append(actions);
     head.on('click', () => {
         const open = head.attr('aria-expanded') !== 'true';
@@ -134,10 +135,23 @@ function applyFilters() {
     $('#app .zone').each(function () { $(this).toggle(!zoneFilter || $(this).hasClass(zoneFilter)); });
     for (const zone of Object.keys(counts)) $('#count-'+zone).text(counts[zone]);
     const total = Object.values(counts).reduce((a,b)=>a+b,0);
-    $('#repertoire-count').text('Найдено: '+total+' из '+allSongsData.length);
+    $('#repertoire-count').text(total===allSongsData.length?'Песен: '+total:'Найдено: '+total+' из '+allSongsData.length);
+    updateFilterSummary();
     $('#repertoire-empty').prop('hidden',total!==0 || !navigator.onLine || !allSongsData.length);
     if (navigator.onLine) status(allSongsData.length ? '' : 'В репертуаре пока нет песен.');
     persistFilters();
+}
+function filterSummary(zone,mood,missing){
+    const labels={green:'Точняки',orange:'Не точняки',red:'Новые',lyrics:'Без текста',chords:'Без аккордов',cue:'Без шпаргалки'};
+    return [labels[zone],mood,labels[missing]].filter(Boolean);
+}
+function updateFilterSummary(){
+    const active=filterSummary(zoneFilter,currentMoodFilter,$('#ready-filter').val());
+    $('#filter-active313').text(active.join(' · ')).prop('hidden',!active.length);
+    $('#filter-toggle313').toggleClass('has-filters313',!!active.length)
+        .attr('aria-label','Фильтры'+(active.length?' — активно: '+active.length:''));
+    $('#filter-count313').text(active.length||'').prop('hidden',!active.length);
+    $('#clear-repertoire-filters').prop('hidden',!active.length&&!currentSearchQuery);
 }
 function syncFilterButtons() {
     $('[data-zone-filter]').each(function () {
@@ -241,6 +255,14 @@ export function initSongs() {
     currentMoodFilter = ['Медляк','Фон','Танцы','Разрыв','Спец'].includes(saved.mood) ? saved.mood : '';
     $('#ready-filter').val(['lyrics','chords','cue'].includes(saved.missing) ? saved.missing : '');
     syncFilterButtons();
+    updateFilterSummary();
+    $('#filter-toggle313').prepend(icon('filter')).on('click',function(){
+        const open=this.getAttribute('aria-expanded')!=='true';
+        $(this).attr('aria-expanded',String(open));
+        $('#filter-panel313').prop('hidden',!open);
+    });
+    $('#search-icon313').append(icon('search'));
+    $('#clear-repertoire-filters').on('click',()=>$('#filter-toggle313').focus());
     $('#ready-filter').on('change', applyFilters);
     $('#clear-repertoire-filters').on('click',clearFilters);
     document.addEventListener('rider:song-updated',e => {

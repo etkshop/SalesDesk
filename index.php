@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.12';
+$scriptVersion = '3.0.13';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -51,19 +51,25 @@ $scriptVersion = '3.0.12';
 <!-- ================= ПЕСНИ ================= -->
 <section id="screen-calendar" class="screen"><div id="calendar3"></div></section>
 <section id="screen-songs" class="screen"><div class="subnav3"><button type="button" data-screen3="songs" aria-pressed="true">Песни</button><button type="button" data-screen3="setlists" aria-pressed="false">Сетлисты</button></div>
-    <div class="toolbar"><select id="ready-filter" aria-label="Музыкальные материалы"><option value="">Все материалы</option><option value="lyrics">Без текста</option><option value="chords">Без аккордов</option><option value="cue">Без шпаргалки</option></select>
-        <input type="search" id="search-input" aria-label="Поиск по названию или автору" placeholder="Поиск по названию или автору…">
-        <div class="repertoire-filter-summary"><span id="repertoire-count" role="status" aria-live="polite"></span><button type="button" id="clear-repertoire-filters">Сбросить фильтры</button></div>
-        <div class="filter-chips" id="mood-filters">
-            <button class="chip active" data-mood="">Все</button>
-            <button class="chip" data-mood="Медляк"> Медляк</button>
-            <button class="chip" data-mood="Фон"> Фон</button>
-            <button class="chip" data-mood="Танцы"> Танцы</button>
-            <button class="chip" data-mood="Разрыв"> Разрыв</button>
-            <button class="chip" data-mood="Спец">⚪ Спец</button>
+    <div class="toolbar repertoire-toolbar313">
+        <div class="search-row313">
+            <div class="search-field313"><span id="search-icon313" aria-hidden="true"></span><input type="search" id="search-input" aria-label="Поиск по названию или автору" placeholder="Поиск песен"></div>
+            <button type="button" id="filter-toggle313" class="icon-action313" aria-label="Фильтры" aria-expanded="false" aria-controls="filter-panel313" title="Фильтры"><span id="filter-count313" hidden></span></button>
+        </div>
+        <div class="repertoire-filter-summary"><span id="repertoire-count" role="status" aria-live="polite"></span><button type="button" id="clear-repertoire-filters" hidden>Сбросить</button></div>
+        <div id="filter-active313" hidden></div>
+        <div id="filter-panel313" hidden>
+            <label class="filter-label313">Готовность</label>
+            <div class="zone-tabs" role="group" aria-label="Готовность"><button data-zone-filter="" class="active">Все</button><button data-zone-filter="green">Точняки</button><button data-zone-filter="orange">Не точняки</button><button data-zone-filter="red">Новые</button></div>
+            <label class="filter-label313">Настроение</label>
+            <div class="filter-chips" id="mood-filters" role="group" aria-label="Настроение">
+                <button class="chip active" data-mood="">Все</button><button class="chip" data-mood="Медляк">Медляк</button><button class="chip" data-mood="Фон">Фон</button><button class="chip" data-mood="Танцы">Танцы</button><button class="chip" data-mood="Разрыв">Разрыв</button><button class="chip" data-mood="Спец">Спец</button>
+            </div>
+            <label class="filter-label313" for="ready-filter">Музыкальные материалы</label>
+            <select id="ready-filter" aria-label="Музыкальные материалы"><option value="">Все материалы</option><option value="lyrics">Без текста</option><option value="chords">Без аккордов</option><option value="cue">Без шпаргалки</option></select>
         </div>
     </div>
-    <div class="zone-tabs"><button data-zone-filter="" class="active">Все</button><button data-zone-filter="green">Точняки</button><button data-zone-filter="orange">Не точняки</button><button data-zone-filter="red">Новые</button></div><p id="repertoire-status" role="status" hidden></p><p id="repertoire-empty" hidden>Ничего не найдено. Измените или сбросьте фильтры.</p><div id="app">
+    <p id="repertoire-status" role="status" hidden></p><p id="repertoire-empty" hidden>Ничего не найдено. Измените или сбросьте фильтры.</p><div id="app">
         <?php foreach (['green'=>' Точняки','orange'=>' Не точняки','red'=>' Новые'] as $z=>$title): ?>
         <div class="zone <?= $z ?>">
             <h2 class="zone-header">

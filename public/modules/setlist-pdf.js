@@ -1,3 +1,4 @@
+import { labelIcon } from './icons.js?v=3.0.13';
 import { apiPost } from './utils.js?v=3.0.3';
 
 const PAGE_WIDTH = 595.28;
@@ -138,12 +139,12 @@ export async function createSetlistPdf(songs) {
 }
 
 export function createSetlistDownloadButton(setlistId) {
-    const button = $('<button type="button">').addClass('btn-download-setlist').text('Скачать сет-лист');
+    const button = labelIcon($('<button type="button">').addClass('btn-download-setlist'),'download','Скачать сет-лист PDF');
     button.on('click', async event => {
         event.preventDefault();
         event.stopPropagation();
         if (button.prop('disabled')) return;
-        button.prop('disabled', true).attr('aria-busy', 'true').text('Создаём PDF…');
+        labelIcon(button,'spinner','Создаём PDF…').prop('disabled',true).attr('aria-busy','true');
         try {
             // Existing API supplies the saved order, including repeated songs.
             const result = await apiPost({ action: 'get_template_songs', id: setlistId });
@@ -171,7 +172,7 @@ export function createSetlistDownloadButton(setlistId) {
                 alert('Не удалось скачать сет-лист. Попробуйте ещё раз.');
             }
         } finally {
-            button.prop('disabled', false).removeAttr('aria-busy').text('Скачать сет-лист');
+            labelIcon(button,'download','Скачать сет-лист PDF').prop('disabled',false).removeAttr('aria-busy');
         }
     });
     return button;

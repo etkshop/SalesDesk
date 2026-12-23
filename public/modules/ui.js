@@ -31,7 +31,7 @@ export function initUI() {
         const menu=document.querySelector('details.account302[open],details.actions302[open]');
         if(menu){menu.open=false;menu.querySelector('summary')?.focus();e.preventDefault();}
     });
-    const paths = { calendar: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4', home: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z', songs: 'M9 18V5l12-2v13M9 18c0 4-7 4-7 0s7-4 7 0M21 16c0 4-7 4-7 0s7-4 7 0', setlists: 'M4 6h16M4 12h16M4 18h16', concerts: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4', content: 'M4 5h16v16H4zM8 10h8m-8 5h8', ideas: 'M9 18h6m-5 4h4M8 15a7 7 0 1 1 8 0l-1 2H9z' };
+    const paths = { calendar: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4', home: 'M3 10 12 3l9 7v11h-6v-7H9v7H3z', songs: 'M9 18V5l12-2v13M9 18c0 4-7 4-7 0s7-4 7 0M21 16c0 4-7 4-7 0s7-4 7 0', setlists: 'M4 6h16M4 12h16M4 18h16', concerts: 'M9 6a3 3 0 0 1 6 0v6a3 3 0 0 1-6 0zM5 11v1a7 7 0 0 0 14 0v-1M12 19v3M8 22h8', content: 'M4 5h16v16H4zM8 10h8m-8 5h8', ideas: 'M9 18h6m-5 4h4M8 15a7 7 0 1 1 8 0l-1 2H9z' };
     $('.nav-item').each(function () { const p = paths[$(this).data('target')]; $(this).find('.nav-icon').html(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${p}"/></svg>`); });
     window.loadHome = loadHome;
     initStage();
