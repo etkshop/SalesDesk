@@ -19,16 +19,35 @@ class Setlist {
     }
 
     public function add(string $name, array $songs): int {
-        $this->db->query("INSERT INTO setlists (name) VALUES (?)", [$name]);
-        $id = (int) $this->db->lastInsertId();
-        $this->saveSongs($id, $songs);
-        return $id;
+        $pdo = $this->db->getPdo();
+        $pdo->beginTransaction();
+        try {
+            $this->db->query("INSERT INTO setlists (name) VALUES (?)", [$name]);
+            $id = (int) $this->db->lastInsertId();
+            $this->saveSongs($id, $songs);
+            $pdo->commit();
+            return $id;
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 
     public function update(int $id, string $name, array $songs): void {
-        $this->db->query("UPDATE setlists SET name = ? WHERE id = ?", [$name, $id]);
-        $this->db->query("DELETE FROM setlist_songs WHERE setlist_id = ?", [$id]);
-        $this->saveSongs($id, $songs);
+        $pdo = $this->db->getPdo();
+        $pdo->beginTransaction();
+        try {
+            if (!$this->db->fetchOne("SELECT id FROM setlists WHERE id = ? FOR UPDATE", [$id])) {
+                throw new InvalidArgumentException('Сетлист не найден');
+            }
+            $this->db->query("UPDATE setlists SET name = ? WHERE id = ?", [$name, $id]);
+            $this->db->query("DELETE FROM setlist_songs WHERE setlist_id = ?", [$id]);
+            $this->saveSongs($id, $songs);
+            $pdo->commit();
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
     }
 
     public function delete(int $id): bool {

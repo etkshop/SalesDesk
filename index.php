@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.5';
+$scriptVersion = '3.0.6';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -256,6 +256,7 @@ $scriptVersion = '3.0.5';
         <span class="close-edit-songs">×</span>
         <h3 id="song-picker-title">Выберите песни</h3>
         <input type="text" id="song-picker-search" placeholder=" Поиск…" style="width:100%;padding:10px 12px;margin-bottom:10px;border:1px solid #d1d5db;border-radius:8px;font-family:inherit;font-size:.95rem;">
+        <p id="song-picker-count" role="status" aria-live="polite">Выбрано песен: 0</p>
         <div id="edit-concert-songs-list" style="max-height:60vh;overflow-y:auto"></div>
         <div class="modal-form-actions">
             <button type="button" class="btn-cancel-modal">Отмена</button>

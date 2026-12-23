@@ -7,6 +7,24 @@ let allSetlistsTemplates = [];
 let currentTemplateSongs = [];
 let currentTemplateSortable = null;
 let currentActiveBlock = 1;
+let blockCount = 1;
+let pickerSelection = new Set();
+let templateLoadGeneration = 0;
+let templateLoading = false;
+let templateSaving = false;
+
+function applyBlockSelection(songs, block, selection) {
+    const kept = songs.filter(s => s.block !== block || selection.has(s.id));
+    const existing = new Set(kept.filter(s => s.block === block).map(s => s.id));
+    for (const id of selection) {
+        if (!existing.has(id)) kept.push({ id, block });
+    }
+    return kept;
+}
+
+function setTemplateBusy(busy) {
+    $('#template-form button[type="submit"], #add-block-btn, #template-name').prop('disabled', busy);
+}
 export function loadSetlistsTemplates() {
     if (navigator.onLine) {
         apiPost({ action: 'list_templates' }).done(function (data) {
@@ -133,15 +151,34 @@ function fillConcertSelect(data) {
     select.append('<option value="__new__">+ Создать новый сетлист…</option>');
 }
 function openTemplateModal(setlist = null, prefillName = '') {
+    if (templateSaving) return;
+    const generation = ++templateLoadGeneration;
+    templateLoading = !!setlist;
+    currentTemplateSongs = [];
+    blockCount = 1;
     $('#template-form')[0].reset();
+    $('#template-blocks-container').empty();
+    setTemplateBusy(templateLoading);
     $('#setlistTemplateModal').css('display', 'flex');
     if (setlist) {
         $('#template-modal-title').text('Редактировать сетлист');
         $('#template-id').val(setlist.id);
         $('#template-name').val(setlist.name);
-        apiPost({ action: 'get_template_songs', id: setlist.id }).done(data => {
-            currentTemplateSongs = data.songs.map(s => ({ id: parseInt(s.id), block: parseInt(s.block_num) || 1 }));
+        $('#template-blocks-container').text('Загрузка песен…');
+        apiPost({ action: 'get_template_songs', id: setlist.id }, true).done(data => {
+            if (generation !== templateLoadGeneration) return;
+            if (!Array.isArray(data.songs)) {
+                $('#template-blocks-container').text('Не удалось загрузить состав. Закройте окно и попробуйте снова.');
+                return;
+            }
+            currentTemplateSongs = data.songs.map(s => ({ id: Number(s.id), block: Number(s.block_num) || 1, song: s }));
+            blockCount = currentTemplateSongs.reduce((max, s) => Math.max(max, s.block), 1);
+            templateLoading = false;
+            setTemplateBusy(false);
             renderTemplateBlocks();
+        }).fail(() => {
+            if (generation === templateLoadGeneration)
+                $('#template-blocks-container').text('Не удалось загрузить состав. Закройте окно и попробуйте снова.');
         });
     }
     else {
@@ -153,48 +190,51 @@ function openTemplateModal(setlist = null, prefillName = '') {
     }
 }
 function renderTemplateBlocks() {
-    const container = $('#template-blocks-container').empty();
-    let maxBlock = 1;
-    currentTemplateSongs.forEach(s => { if (s.block > maxBlock)
-        maxBlock = s.block; });
-    if (maxBlock < 1)
-        maxBlock = 1;
-    for (let b = 1; b <= maxBlock; b++) {
+    const container = $('#template-blocks-container');
+    container.find('.template-block-songs').each(function () {
+        const sortable = Sortable.get(this);
+        if (sortable) sortable.destroy();
+    });
+    if (currentTemplateSortable) {
+        currentTemplateSortable.destroy();
+        currentTemplateSortable = null;
+    }
+    container.empty();
+    for (let b = 1; b <= blockCount; b++) {
         const blockSongs = currentTemplateSongs.filter(s => s.block === b);
         const blockDiv = $('<div>').addClass('template-block').data('block', b);
         const header = $('<div>').addClass('template-block-header').text('Блок ' + b);
         const songsDiv = $('<div>').addClass('template-block-songs');
         blockSongs.forEach(item => {
-            const songData = (window.allSongsData ? window.allSongsData() : []).find(s => Number(s.id) === Number(item.id));
-            if (!songData)
-                return;
-            const songDiv = markReadiness($('<div>').addClass('block-song-item').data('id', item.id), songData);
+            const songData = (window.allSongsData ? window.allSongsData() : []).find(s => Number(s.id) === Number(item.id))
+                || item.song || { name: 'Песня #' + item.id };
+            const songDiv = markReadiness($('<div>').addClass('block-song-item').data('id', item.id).data('song', songData), songData);
             songDiv.append($('<span>').text(songData.name + (songData.author ? ' — ' + songData.author : '')));
-            songDiv.append($('<span>').text('✕').addClass('remove-song').on('click', function () {
-                const idx = currentTemplateSongs.findIndex(s => Number(s.id) === Number(item.id));
+            songDiv.append($('<button type="button">').text('✕').attr('aria-label', 'Удалить ' + songData.name).addClass('remove-song').on('click', function () {
+                if (templateSaving) return;
+                const idx = currentTemplateSongs.indexOf(item);
                 if (idx !== -1)
                     currentTemplateSongs.splice(idx, 1);
                 renderTemplateBlocks();
             }));
             songsDiv.append(songDiv);
         });
-        songsDiv.append($('<button>').text('+ Добавить песню').addClass('add-song-to-block').on('click', e => {
+        songsDiv.append($('<button type="button">').text('+ Добавить песню').addClass('add-song-to-block').on('click', e => {
             e.preventDefault();
             e.stopPropagation();
-            currentActiveBlock = b;
-            openSongPickerModal('Добавить песню в блок ' + b);
+            if (templateSaving) return;
+            currentActiveBlock = Number(blockDiv.data('block'));
+            openSongPickerModal('Добавить песню в блок ' + currentActiveBlock);
         }));
         blockDiv.append(header, songsDiv);
         container.append(blockDiv);
     }
-    if (currentTemplateSortable)
-        currentTemplateSortable.destroy();
     currentTemplateSortable = new Sortable(container[0], {
         handle: '.template-block-header', animation: 150,
         onEnd: () => reindexBlocks()
     });
     container.find('.template-block-songs').each(function () {
-        new Sortable(this, { group: 'tpl-songs', animation: 150, onEnd: () => reindexBlocks() });
+        new Sortable(this, { group: 'tpl-songs', draggable: '.block-song-item', animation: 150, onEnd: () => reindexBlocks() });
     });
 }
 function reindexBlocks() {
@@ -204,12 +244,18 @@ function reindexBlocks() {
         $(this).data('block', blockNum);
         $(this).find('.template-block-header').text('Блок ' + blockNum);
         $(this).find('.block-song-item').each(function () {
-            newSongs.push({ id: $(this).data('id'), block: blockNum });
+            newSongs.push({ id: Number($(this).data('id')), block: blockNum, song: $(this).data('song') });
         });
     });
     currentTemplateSongs = newSongs;
+    blockCount = $('#template-blocks-container .template-block').length || 1;
+    renderTemplateBlocks();
+}
+function updatePickerCount() {
+    $('#song-picker-count').text('Выбрано песен: ' + pickerSelection.size);
 }
 function openSongPickerModal(title) {
+    pickerSelection = new Set(currentTemplateSongs.filter(s => s.block === currentActiveBlock).map(s => s.id));
     $('#song-picker-search').val('');
     $('#song-picker-title').text(title);
     $('#edit-concert-songs-list').empty();
@@ -218,7 +264,7 @@ function openSongPickerModal(title) {
 }
 function renderSongPickerList() {
     const wrapper = $('#edit-concert-songs-list').empty();
-    const sourceArray = currentTemplateSongs.filter(s => s.block === currentActiveBlock);
+    updatePickerCount();
     const q = $('#song-picker-search').val().trim().toLowerCase();
     const matches = song => !q || (song.name || '').toLowerCase().includes(q) || (song.author || '').toLowerCase().includes(q);
     const zoneLabels = { green: ' Точняки', orange: ' Не точняки', red: ' Новые' };
@@ -230,9 +276,13 @@ function renderSongPickerList() {
         anyVisible = true;
         wrapper.append('<h4 style="margin: 10px 0 5px; font-size:0.9rem;">' + zoneLabels[zone] + '</h4>');
         zoneSongs.forEach(song => {
-            const existing = sourceArray.find(s => s.id === parseInt(song.id));
+            const id = Number(song.id);
             const item = $('<label>').addClass('song-picker-item');
-            item.append($('<input>').attr('type', 'checkbox').attr('value', song.id).prop('checked', !!existing));
+            item.append($('<input>').attr('type', 'checkbox').attr('value', id).prop('checked', pickerSelection.has(id)).on('change', function () {
+                if (this.checked) pickerSelection.add(id);
+                else pickerSelection.delete(id);
+                updatePickerCount();
+            }));
             item.append($('<span>').text(song.name + (song.author ? ' — ' + song.author : '')));
             wrapper.append(item);
         });
@@ -244,28 +294,37 @@ export function initSetlists() {
     $('#add-block-btn').on('click', e => {
         e.preventDefault();
         e.stopPropagation();
-        let max = 1;
-        currentTemplateSongs.forEach(s => { if (s.block > max)
-            max = s.block; });
-        currentTemplateSongs.push({ id: -1, block: max + 1, _marker: true });
+        if (templateLoading || templateSaving || blockCount >= 1000) return;
+        blockCount++;
         renderTemplateBlocks();
-        currentTemplateSongs.pop();
     });
     $('#template-form').on('submit', e => {
         e.preventDefault();
+        if (templateLoading || templateSaving) return;
         const id = $('#template-id').val();
-        const name = $('#template-name').val();
-        const sortedSongs = [...currentTemplateSongs].sort((a, b) => a.block - b.block);
+        const name = $('#template-name').val().trim();
+        if (!name) { alert('Укажите название сетлиста'); return; }
+        const sortedSongs = currentTemplateSongs.map(({id, block}) => ({id, block})).sort((a, b) => a.block - b.block);
         const data = { action: id ? 'update_template' : 'add_template', name, song_ids: JSON.stringify(sortedSongs) };
         if (id)
             data.id = id;
-        apiPost(data).done(res => {
+        templateSaving = true;
+        setTemplateBusy(true);
+        const submit = $('#template-form button[type="submit"]').text('Сохранение…');
+        apiPost(data, true).done(res => {
             if (res.success) {
                 $('#setlistTemplateModal').hide();
                 loadSetlistsTemplates();
+            } else {
+                alert('Сервер не подтвердил сохранение. Введённые данные остались в форме.');
             }
-            else
-                alert('Ошибка сохранения: ' + (res.error || 'Неизвестная'));
+        }).fail((xhr, status, message) => {
+            const detail = xhr?.responseJSON?.error || (status === 'applicationerror' ? message : '');
+            alert((detail || 'Не удалось сохранить сетлист. Проверьте соединение и сессию.') + ' Введённые данные остались в форме.');
+        }).always(() => {
+            templateSaving = false;
+            setTemplateBusy(false);
+            submit.text('Сохранить');
         });
     });
     $('.close-template, #setlistTemplateModal').on('click', e => {
@@ -273,15 +332,8 @@ export function initSetlists() {
             $('#setlistTemplateModal').hide();
     });
     $('#save-edited-songs').on('click', function () {
-        const selectedIds = [];
-        $('#edit-concert-songs-list .song-picker-item').each(function () {
-            const cb = $(this).find('input[type="checkbox"]');
-            if (cb.is(':checked'))
-                selectedIds.push(parseInt(cb.val()));
-        });
-        const filtered = currentTemplateSongs.filter(s => s.block !== currentActiveBlock);
-        selectedIds.forEach(id => filtered.push({ id, block: currentActiveBlock }));
-        currentTemplateSongs = filtered;
+        if (templateLoading || templateSaving) return;
+        currentTemplateSongs = applyBlockSelection(currentTemplateSongs, currentActiveBlock, pickerSelection);
         renderTemplateBlocks();
         $('#editConcertSongsModal').hide();
     });

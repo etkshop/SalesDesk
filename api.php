@@ -188,16 +188,55 @@ $router->add('edit_cue', function() {
 // ===== СЕТЛИСТЫ =====
 $router->add('list_templates', fn() => print json_encode($setlist->list()));
 
-$router->add('add_template', function() use ($setlist) {
-    $id = $setlist->add($_POST['name'], json_decode($_POST['song_ids'], true));
-    echo json_encode(['success' => true, 'id' => $id]);
+// Validate the full payload before any database mutation.
+$parseSetlist = static function (): array {
+    $name = $_POST['name'] ?? null;
+    $raw = $_POST['song_ids'] ?? null;
+    if (!is_string($name) || trim($name) === '' || !is_string($raw)) {
+        throw new InvalidArgumentException('Укажите название и состав сетлиста');
+    }
+    $songs = json_decode($raw);
+    if (json_last_error() !== JSON_ERROR_NONE || !is_array($songs)) {
+        throw new InvalidArgumentException('Некорректный список песен');
+    }
+    $result = [];
+    foreach ($songs as $item) {
+        if (!is_object($item) || !isset($item->id, $item->block)
+            || !is_int($item->id) || $item->id < 1
+            || !is_int($item->block) || $item->block < 1 || $item->block > 1000) {
+            throw new InvalidArgumentException('Некорректная песня или номер блока');
+        }
+        $result[] = ['id' => $item->id, 'block' => $item->block];
+    }
+    return [trim($name), $result];
+};
+$setlistError = static function (InvalidArgumentException $e): void {
+    http_response_code(400);
+    echo json_encode(['success' => false, 'error' => $e->getMessage()]);
+};
+
+$router->add('add_template', function() use ($setlist, $parseSetlist, $setlistError) {
+    try {
+        [$name, $songs] = $parseSetlist();
+        $id = $setlist->add($name, $songs);
+        echo json_encode(['success' => true, 'id' => $id]);
+    } catch (InvalidArgumentException $e) {
+        $setlistError($e);
+    }
 });
 
 $router->add('get_template_songs', fn() => print json_encode(['success' => true, 'songs' => $setlist->getSongs((int)$_POST['id'])]));
 
-$router->add('update_template', function() use ($setlist) {
-    $setlist->update((int)$_POST['id'], $_POST['name'], json_decode($_POST['song_ids'], true));
-    echo json_encode(['success' => true]);
+$router->add('update_template', function() use ($setlist, $parseSetlist, $setlistError) {
+    try {
+        $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($id === false) throw new InvalidArgumentException('Некорректный ID сетлиста');
+        [$name, $songs] = $parseSetlist();
+        $setlist->update($id, $name, $songs);
+        echo json_encode(['success' => true]);
+    } catch (InvalidArgumentException $e) {
+        $setlistError($e);
+    }
 });
 
 $router->add('delete_template', function() use ($setlist) {
