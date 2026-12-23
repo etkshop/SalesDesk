@@ -74,7 +74,8 @@ function renderConcerts(data, offline = false) {
         details.append(setlistRow);
         info.append(details);
         if (concert.setlist_id && !offline)
-            info.append($("<button>").addClass("stage-launch").text("На сцену").on("click", () => window.openStage(concert.setlist_id, concert.name)));
+            info.append($("<button>").addClass("stage-launch").text("На сцену").on("click", () => window.openStage(concert.setlist_id, concert.name)),
+                $('<button type="button">').addClass('concert-create-task').text('Подготовить без сети').on('click',()=>window.prepareStage(concert.setlist_id,concert.name)));
         if (isConfirmed && !offline)
             info.append($('<button type="button">').addClass('concert-create-task').text('+ Создать задачу').on('click', e => {
                 e.stopPropagation();

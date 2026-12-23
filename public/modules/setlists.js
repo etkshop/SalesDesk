@@ -43,7 +43,7 @@ export function loadSetlistsTemplates() {
             fillConcertSelect(cached.setlists);
         }
         else {
-            $('#setlists-templates-container').html('<p style="text-align:center;color:#888;padding:20px;">Нет сетлистов.</p>');
+            $('#setlists-templates-container').html('<p style="text-align:center;color:#888;padding:20px;">Нет подключения. Подготовленные программы доступны на главной.</p>');
         }
     }
 }
@@ -63,7 +63,8 @@ function renderSetlists(data, offline = false) {
             .text(setlist.song_count + ' песен' + (setlist.used_in_concerts > 0 ? ' · Концертов: ' + setlist.used_in_concerts : '')));
         const actionsWrap = $('<div>').addClass('header-actions');
         if (!offline)
-            actionsWrap.append($('<button type="button">').addClass('stage-launch').text('На сцену').on('click', e => { e.stopPropagation(); window.openStage(setlist.id, setlist.name); }));
+            actionsWrap.append($('<button type="button">').addClass('stage-launch').text('На сцену').on('click', e => { e.stopPropagation(); window.openStage(setlist.id, setlist.name); }),
+                $('<button type="button">').text('Подготовить без сети').on('click',e=>{e.stopPropagation();window.prepareStage(setlist.id,setlist.name);}));
         if (!offline) {
             actionsWrap.append($('<button>').text('✎').addClass('btn-edit-setlist')
                 .on('click', e => { e.stopPropagation(); openTemplateModal(setlist); }), $('<button>').text('✕').addClass('btn-delete-setlist')

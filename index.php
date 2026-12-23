@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.8';
+$scriptVersion = '3.0.9';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -42,6 +42,7 @@ $scriptVersion = '3.0.8';
 <section id="screen-home" class="screen active">
     <div class="home-container">
         <h1>Главная</h1><div id="home-overview" aria-live="polite">Загрузка…</div>
+        <section id="stage-prepared" hidden><h2>Подготовленные программы</h2><p>Доступны без сети, пока приложение открыто. Не закрывайте и не перезагружайте его перед выступлением.</p><div id="stage-prepared-list"></div></section>
 
     </div>
 </section>
@@ -360,7 +361,7 @@ $scriptVersion = '3.0.8';
 </nav>
 
 <!-- Индикатор офлайн -->
-<div id="connection-status"> Нет подключения к интернету. Показаны сохранённые данные.</div>
+<div id="connection-status"> Нет подключения к интернету. Доступны только данные, уже загруженные в открытом приложении.</div>
 
 <!-- jQuery + Sortable -->
 <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>

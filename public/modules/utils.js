@@ -11,7 +11,7 @@ export function autoResizeTextarea() {
         this.style.height = this.scrollHeight + 'px';
     });
 }
-export function apiPost(data, quiet = false) {
+export function apiPost(data, quiet = false, timeout = 0) {
     var _a;
     const token = (_a = document.querySelector('meta[name="csrf-token"]')) === null || _a === void 0 ? void 0 : _a.content;
     if (!token) {
@@ -30,7 +30,8 @@ export function apiPost(data, quiet = false) {
         dataType: 'json',
         headers: { 'X-CSRF-Token': token },
         data: Object.assign(Object.assign({}, data), { csrf_token: token }),
-        cache: false
+        cache: false,
+        timeout
     });
     const result = $.Deferred();
     request.done(function (res, status, xhr) {
