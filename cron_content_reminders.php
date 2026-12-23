@@ -1,40 +1,69 @@
 <?php
-// CLI only. Run hourly via hosting cron.
+// CLI only. Run hourly. --dry-run never sends messages or writes reminder rows.
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require_once __DIR__.'/config.php';
 require_once __DIR__.'/core/Database.php';
-require_once __DIR__.'/core/VK.php';
-if (!VK_NOTIFY_ENABLED) exit;
-$tz = new DateTimeZone('Europe/Moscow');
-$today = new DateTimeImmutable('today', $tz);
-$db = Database::getInstance();
-$lock = 'raider_content_'.substr(hash('sha256', DB_NAME),0,32);
-if ((int)($db->fetchOne('SELECT GET_LOCK(?, 0) AS acquired', [$lock])['acquired'] ?? 0) !== 1) exit;
-$failed = false;
+require_once __DIR__.'/core/NotificationJournal.php';
+$dryRun=in_array('--dry-run',$argv,true);
+if (!VK_NOTIFY_ENABLED && !$dryRun) { echo "VK disabled\n"; exit; }
+$tz=new DateTimeZone('Europe/Moscow');
+$today=new DateTimeImmutable('today',$tz);
+$db=Database::getInstance();
+// Same lock as previous versions; prevents overlap with legacy cron runs.
+$lock='raider_content_'.substr(hash('sha256',DB_NAME),0,32);
+if ((int)($db->fetchOne('SELECT GET_LOCK(?, 0) AS acquired',[$lock])['acquired'] ?? 0)!==1) { echo "Already running\n"; exit; }
+$failed=false;
+$counts=['accepted'=>0,'failed'=>0,'uncertain'=>0,'sending'=>0,'skipped'=>0,'candidates'=>0];
+function reminderText(string $kind,array $item,string $date,int $days): string {
+    $when=$days===0?'Сегодня':($days===1?'Завтра':'Через '.$days.' дня');
+    $msg="🔔 ".($kind==='content'?'Напоминание о контенте':'Напоминание о концерте')."\n".$when." — ".date('d.m.Y',strtotime($date));
+    if (!empty($item['time'])) $msg.=' в '.substr($item['time'],0,5);
+    if ($kind==='content') {
+        $msg.="\nЗадача: ".$item['topic']."\nПлощадки: ".strtr($item['platform'],['vk'=>'VK','inst'=>'Instagram','tg'=>'Telegram']);
+        if (!empty($item['concert_name'])) $msg.="\nКонцерт: ".$item['concert_name'].' · '.$item['concert_date'];
+    } else {
+        $msg.="\nКонцерт: ".$item['name'];
+        if (!empty($item['soundcheck_time'])) $msg.="\nСаундчек: ".substr($item['soundcheck_time'],0,5);
+    }
+    return htmlspecialchars($msg,ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+}
 try {
-    foreach ([3, 1] as $days) {
-        $date = $today->modify("+$days days")->format('Y-m-d');
-        $tasks = $db->fetchAll("SELECT t.*, c.name AS concert_name, c.date AS concert_date FROM content t LEFT JOIN concerts c ON c.id=t.concert_id WHERE t.date=? AND t.is_done=0 AND (t.stage IS NULL OR t.stage<>'published')", [$date]);
-        foreach ($tasks as $task) {
-            try {
-                $key = [(int)$task['id'], $date, $days];
-                $row = $db->fetchOne('SELECT random_id,sent_at FROM content_reminders WHERE task_id=? AND due_date=? AND days_before=?', $key);
-                if ($row && $row['sent_at']) continue;
-                if (!$row) {
-                    $random = random_int(1,2147483647);
-                    $db->query('INSERT INTO content_reminders (task_id,due_date,days_before,random_id) VALUES (?,?,?,?)', [...$key,$random]);
-                } else $random = (int)$row['random_id'];
-                $active = $db->fetchOne("SELECT id FROM content WHERE id=? AND date=? AND is_done=0 AND (stage IS NULL OR stage<>'published')", [$key[0],$date]);
-                if (!$active) continue;
-                $msg = "🔔 Напоминание о контенте\n".($days===1?'Завтра':'Через 3 дня')." — ".date('d.m.Y',strtotime($date));
-                if (!empty($task['time'])) $msg .= ' в '.substr($task['time'],0,5);
-                $msg .= "\nЗадача: ".$task['topic']."\nПлощадки: ".strtr($task['platform'], ['vk'=>'VK','inst'=>'Instagram','tg'=>'Telegram']);
-                if (!empty($task['concert_name'])) $msg .= "\nКонцерт: ".$task['concert_name'].' · '.$task['concert_date'];
-                if (VK::send(htmlspecialchars($msg, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'), $random)) {
-                    $db->query('UPDATE content_reminders SET sent_at=NOW() WHERE task_id=? AND due_date=? AND days_before=?', $key);
-                } else { $failed=true; error_log('[Content reminders] VK failed for task '.$key[0]); }
-            } catch (Throwable $e) { $failed=true; error_log('[Content reminders] task failure: '.get_class($e)); }
+    // Fail before delivery if the migration has not been installed.
+    $db->query('SELECT id FROM notification_delivery LIMIT 0');
+    $db->query('SELECT task_id FROM content_reminders LIMIT 0');
+    foreach (['content'=>[3,1],'concert'=>[3,1,0]] as $kind=>$offsets) {
+        foreach ($offsets as $days) {
+            $date=$today->modify("+$days days")->format('Y-m-d');
+            $items=$kind==='content'
+                ? $db->fetchAll("SELECT t.*,c.name AS concert_name,c.date AS concert_date FROM content t LEFT JOIN concerts c ON c.id=t.concert_id WHERE t.date=? AND t.is_done=0 AND (t.stage IS NULL OR t.stage<>'published')",[$date])
+                : $db->fetchAll("SELECT id,name,date,time,soundcheck_time FROM concerts WHERE date=? AND status=1",[$date]);
+            foreach ($items as $item) {
+                try {
+                    $id=(int)$item['id'];
+                    $key=$kind.':'.$id.':'.$date.':'.$days;
+                    $legacy=$kind==='content'?$db->fetchOne('SELECT random_id,sent_at FROM content_reminders WHERE task_id=? AND due_date=? AND days_before=?',[$id,$date,$days]):null;
+                    if ($legacy && $legacy['sent_at']) { $counts['skipped']++; continue; }
+                    $row=$db->fetchOne('SELECT status,attempts,http_code,vk_error,transport_code FROM notification_delivery WHERE event_key=?',[$key]);
+                    if ($row && !NotificationJournal::canRetry($row)) { $counts['skipped']++; continue; }
+                    // Do not automatically retry pre-upgrade ambiguous deliveries.
+                    if (!$row && $legacy && !$legacy['sent_at']) { $counts['skipped']++; continue; }
+                    $active=$kind==='content'
+                        ? $db->fetchOne("SELECT id FROM content WHERE id=? AND date=? AND is_done=0 AND (stage IS NULL OR stage<>'published')",[$id,$date])
+                        : $db->fetchOne("SELECT id FROM concerts WHERE id=? AND date=? AND status=1",[$id,$date]);
+                    if (!$active) { $counts['skipped']++; continue; }
+                    $counts['candidates']++;
+                    if ($dryRun) continue;
+                    $status=NotificationJournal::deliver(reminderText($kind,$item,$date,$days),$kind.'_reminder',$id,$key);
+                    if (isset($counts[$status])) $counts[$status]++;
+                    if ($status!=='accepted') { $failed=true; error_log('[Reminders] '.$key.' '.$status); }
+                } catch (Throwable $e) { $failed=true; error_log('[Reminders] candidate error: '.get_class($e)); }
+            }
         }
     }
-} finally { $db->query('SELECT RELEASE_LOCK(?)', [$lock]); }
-exit($failed ? 1 : 0);
+} catch (Throwable $e) {
+    $failed=true;
+    error_log('[Reminders] Run failed: '.get_class($e));
+    echo "Reminder run failed. Check database migration and server log.\n";
+} finally { $db->query('SELECT RELEASE_LOCK(?)',[$lock]); }
+echo ($dryRun?'DRY RUN ':'').json_encode($counts)."\n";
+exit($failed?1:0);

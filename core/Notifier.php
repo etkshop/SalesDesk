@@ -1,12 +1,14 @@
 <?php
+require_once __DIR__.'/NotificationJournal.php';
 class Notifier {
     public static function send(string $message): void {
+        if (!VK_NOTIFY_ENABLED) return;
         try {
-            if (VK_NOTIFY_ENABLED && !VK::send($message)) {
-                error_log('[Notifier] VK delivery failed');
-            }
+            $status=NotificationJournal::deliver($message,'event');
+            if ($status!=='accepted') error_log('[Notifier] VK status: '.$status);
         } catch (Throwable $e) {
-            error_log('[Notifier] VK delivery exception: ' . get_class($e));
+            // Do not fall back to a second send: the first may already have reached VK.
+            error_log('[Notifier] Journal unavailable or delivery not recorded: '.get_class($e));
         }
     }
 }
