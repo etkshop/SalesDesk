@@ -8,7 +8,7 @@ let allIdeasData = [];
 let currentIdeaStatusFilter = '';
 function loadIdeas() {
     if (navigator.onLine) {
-        apiPost({ action: 'list_ideas' }).done(data => {
+        return apiPost({ action: 'list_ideas' },false,12000).done(data => {
             allIdeasData = data;
             renderIdeas();
             saveToOfflineCache({ ideas: data });

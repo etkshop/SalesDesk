@@ -64,7 +64,7 @@ function load() {
     const sources=[['concert', {action:'list_concerts'}]];
     if(filter==='all'||filter==='content')sources.push(['content',{action:'month_content',...range}]);
     if(filter==='all'||filter==='idea')sources.push(['idea',{action:'list_ideas'}]);
-    Promise.allSettled(sources.map(([,params])=>apiPost(params,true,12000))).then(results=>{
+    return Promise.allSettled(sources.map(([,params])=>apiPost(params,true,12000))).then(results=>{
         if(n!==epoch)return;
         events=[];unavailable=[];
         results.forEach((result,index)=>{

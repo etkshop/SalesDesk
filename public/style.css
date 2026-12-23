@@ -1420,3 +1420,32 @@ body{--app-width:1200px;--app-gutter:16px;max-width:calc(var(--app-width) + 2 * 
 
 /* 3.0.10: related concert tasks */
 .concert-task-summary{font-size:.86rem;color:var(--c-muted);margin:8px 0}.concert-task-actions{display:flex;flex-wrap:wrap;gap:4px}.concert-linked-task{display:grid!important;gap:5px;text-align:left;width:100%;margin:4px 0!important;white-space:normal}.concert-linked-task small{color:var(--c-muted)}.concert-tasks310{width:min(90vw,540px);box-sizing:border-box}.calendar-warning310{padding:10px;border:1px solid var(--c-border);border-radius:8px;color:var(--c-muted)}
+
+/* 3.0.12: accessible, theme-consistent shell and narrow screen layout */
+html{background:var(--c-bg)}
+.skip-main312{position:fixed;top:8px;left:8px;z-index:30000;transform:translateY(-160%);background:var(--c-card);color:var(--c-text);padding:12px;border:2px solid var(--c-primary);border-radius:8px}
+.skip-main312:focus{transform:none}
+:where(button,a,summary,input,select,textarea,[tabindex]):focus-visible{outline:2px solid var(--c-primary)!important;outline-offset:3px}
+.stage-view :focus-visible{outline-color:#c5baff!important}
+.screen:focus{outline:none}
+.version312{color:var(--c-muted);font-variant-numeric:tabular-nums}
+.subnav3 button[aria-pressed=true]{background:#6556ca;color:#fff}
+.bottom-nav{background:var(--c-card)!important;border-color:var(--c-border)!important}
+.bottom-nav .nav-item{min-width:0;color:var(--c-muted);min-height:44px}
+.bottom-nav .nav-item[aria-current=page]{color:var(--c-primary);font-weight:700}
+.nav-label{max-width:100%;overflow-wrap:normal;white-space:nowrap;font-size:clamp(9px,2.7vw,12px)}
+.profile-bar .brand{overflow:hidden;text-overflow:ellipsis}
+.menu302{max-width:calc(100vw - 24px)}
+.home-task{align-items:flex-start;flex-wrap:wrap}
+.home-task small{flex:0 1 auto;max-width:100%;white-space:normal}
+.home-task strong{flex:1 1 160px}
+.home-hero button{min-height:44px;max-width:100%;white-space:normal}
+#screen-setlists>div:nth-child(2),#screen-concerts>div:first-child{flex-wrap:wrap;gap:8px}
+#screen-setlists h2,#screen-concerts h2{overflow-wrap:anywhere;min-width:0}
+.zone-tabs,.concert-tabs{flex-wrap:wrap}
+.zone-tabs button,.concert-tabs button,.filter-chips button{min-height:44px}
+.song-material-actions button{font-size:.82rem}
+.modal-content input:not([type=checkbox]):not([type=radio]),.modal-content textarea,.modal-content select,#search-input{font-size:16px}
+.modal-content input[type=checkbox],.modal-content input[type=radio]{accent-color:#6556ca}
+@media(max-width:380px){.bottom-nav .nav-item{padding-inline:1px}.nav-label{font-size:9px}.song-material-actions button{font-size:.72rem}.filters302{grid-template-columns:1fr}.stage-header309 .stage-top strong{flex-basis:100%}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}

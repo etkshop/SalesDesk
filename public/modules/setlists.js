@@ -31,7 +31,7 @@ function setTemplateBusy(busy) {
 }
 export function loadSetlistsTemplates() {
     if (navigator.onLine) {
-        apiPost({ action: 'list_templates' }).done(function (data) {
+        return apiPost({ action: 'list_templates' },false,12000).done(function (data) {
             allSetlistsTemplates = data;
             renderSetlists(data);
             fillConcertSelect();

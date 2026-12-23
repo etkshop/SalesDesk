@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.11';
+$scriptVersion = '3.0.12';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -21,13 +21,14 @@ $scriptVersion = '3.0.11';
 
 <!-- PWA -->
 <link rel="manifest" href="public/manifest.json?v=<?= $scriptVersion ?>">
-<meta name="theme-color" content="#007bff">
+<meta name="theme-color" content="#f4f5f9">
 <link rel="apple-touch-icon" href="public/icons/icon-192.png?v=<?= $scriptVersion ?>">
 </head>
 <body>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('raider-theme')||'system'}catch(e){}</script>
+<a class="skip-main312" href="#screen-home" id="skip-main312">К основному содержимому</a>
 <div class="profile-bar"><strong class="brand">Мой Райдер</strong><details class="account302"><summary><span class="profile-user"><?=htmlspecialchars($currentUser['username'], ENT_QUOTES, 'UTF-8')?></span>
- <span aria-hidden="true">⌄</span></summary><div class="menu302"><label>Оформление<select id="theme-select" aria-label="Тема"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><?php if($currentUser['role']==='admin'):?><a class="profile-icon" href="/admin.php" title="Пользователи" aria-label="Пользователи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-4M16 3a4 4 0 0 1 0 8"/></svg><span>Пользователи</span></a><?php endif;?>
+ <span aria-hidden="true">⌄</span></summary><div class="menu302"><small class="version312">Версия <?=htmlspecialchars($scriptVersion, ENT_QUOTES, 'UTF-8')?></small><label>Оформление<select id="theme-select" aria-label="Тема"><option value="system">Системная</option><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label><?php if($currentUser['role']==='admin'):?><a class="profile-icon" href="/admin.php" title="Пользователи" aria-label="Пользователи"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-4M16 3a4 4 0 0 1 0 8"/></svg><span>Пользователи</span></a><?php endif;?>
 <form action="/logout.php" method="post" style="margin:0"><input type="hidden" name="csrf" value="<?=htmlspecialchars(Auth::csrf(), ENT_QUOTES, 'UTF-8')?>"><button class="profile-icon" type="submit" title="Выйти" aria-label="Выйти"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg><span>Выйти</span></button></form></div></details>
 </div>
 
@@ -119,7 +120,7 @@ $scriptVersion = '3.0.11';
 </section>
 
 <!-- ================= FAB ================= -->
-<button id="fab-add" title="Добавить">+</button>
+<button type="button" id="fab-add" title="Добавить" aria-label="Добавить">+</button>
 
 <!-- ================= МОДАЛКИ ================= -->
 <!-- Песня -->
@@ -352,11 +353,11 @@ $scriptVersion = '3.0.11';
 
 <!-- ================= НИЖНЯЯ НАВИГАЦИЯ ================= -->
 <nav class="bottom-nav">
-<a href="#" class="nav-item" data-target="home"><span class="nav-icon"></span><span class="nav-label">Главная</span></a>
-<a href="#" class="nav-item" data-target="calendar"><span class="nav-icon"></span><span class="nav-label">Календарь</span></a>
-<a href="#" class="nav-item" data-target="songs"><span class="nav-icon"></span><span class="nav-label">Репертуар</span></a>
-<a href="#" class="nav-item" data-target="concerts"><span class="nav-icon"></span><span class="nav-label">Концерты</span></a>
-<a href="#" class="nav-item" data-target="content"><span class="nav-icon"></span><span class="nav-label">Планы</span></a>
+<a href="#" class="nav-item" data-target="home"><span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Главная</span></a>
+<a href="#" class="nav-item" data-target="calendar"><span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Календарь</span></a>
+<a href="#" class="nav-item" data-target="songs"><span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Репертуар</span></a>
+<a href="#" class="nav-item" data-target="concerts"><span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Концерты</span></a>
+<a href="#" class="nav-item" data-target="content"><span class="nav-icon" aria-hidden="true"></span><span class="nav-label">Планы</span></a>
 
 </nav>
 

@@ -61,6 +61,30 @@ function chordsNotificationBody(string $chords): string {
     return htmlspecialchars($body, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
+// Compact dashboard: do not transfer the full repertoire to count songs.
+$router->add('home_overview', function() {
+    $today = $_POST['today'] ?? '';
+    if (!is_string($today) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$today)) {
+        echo json_encode(['success'=>false,'error'=>'Некорректная дата']); return;
+    }
+    [$year,$month,$day]=array_map('intval',explode('-',$today));
+    if (!checkdate($month,$day,$year)) {
+        echo json_encode(['success'=>false,'error'=>'Некорректная дата']); return;
+    }
+    $db=Database::getInstance();
+    $counts=$db->fetchOne("SELECT
+        (SELECT COUNT(*) FROM songs) AS songs,
+        (SELECT COUNT(*) FROM setlists) AS setlists,
+        (SELECT COUNT(*) FROM concerts WHERE date>=?) AS concerts,
+        (SELECT COUNT(*) FROM content WHERE is_done=0 AND (stage IS NULL OR stage<>'published')) AS tasks",[$today]);
+    $concerts=$db->fetchAll("SELECT c.id,c.name,c.date,c.time,c.soundcheck_time,c.status,c.contacts,c.comment,c.setlist_id,s.name AS setlist_name
+        FROM concerts c LEFT JOIN setlists s ON s.id=c.setlist_id WHERE c.date>=?
+        ORDER BY c.date,c.time,c.id LIMIT 5",[$today]);
+    $tasks=$db->fetchAll("SELECT id,topic,date,time FROM content WHERE is_done=0 AND (stage IS NULL OR stage<>'published')
+        ORDER BY date,time,id LIMIT 5");
+    echo json_encode(['success'=>true,'counts'=>$counts,'concerts'=>$concerts,'tasks'=>$tasks]);
+});
+
 // ===== ПЕСНИ =====
 $router->add('list', fn() => print json_encode($song->list()));
 

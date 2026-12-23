@@ -19,7 +19,7 @@ const todayKey = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60
 export function loadConcerts() {
     const generation=++concertLoad;
     if (navigator.onLine) {
-        apiPost({ action: 'list_concerts' },true).done(function (data) {
+        return apiPost({ action: 'list_concerts' },true,12000).done(function (data) {
             if(generation!==concertLoad || !Array.isArray(data)) return;
             concertData = data;
             renderConcerts(data);

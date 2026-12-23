@@ -10,7 +10,7 @@ let listRequest = 0;
 function loadMonthList() {
     const y = calendarDate.getFullYear(), m = calendarDate.getMonth(), all = contentMode !== "month";
     const el = $('#month-task-list').empty().append($('<p>').text('Загрузка…')), request = ++listRequest;
-    apiPost({ action: 'month_content', start: all ? '1000-01-01' : localDate(new Date(y, m, 1)), end: all ? '9999-12-31' : localDate(new Date(y, m + 1, 0)), platform: currentPlatformFilter }).done(items => {
+    return apiPost({ action: 'month_content', start: all ? '1000-01-01' : localDate(new Date(y, m, 1)), end: all ? '9999-12-31' : localDate(new Date(y, m + 1, 0)), platform: currentPlatformFilter }).done(items => {
         if (request !== listRequest)
             return;
         el.empty();
@@ -30,7 +30,7 @@ let currentPlatformFilter = '';
 function refreshContent() {
     $('#content-month302').prop('hidden', contentMode !== 'month');
     $('#current-month-year').text(calendarDate.toLocaleDateString('ru-RU',{month:'long',year:'numeric'}));
-    loadMonthList();
+    return loadMonthList();
 }
 function createContentItem(item) {
     const div = $('<div>').addClass('content-item' + (item.is_done == 1 ? ' done' : '')).data('id', item.id);
