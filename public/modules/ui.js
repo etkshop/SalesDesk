@@ -1,4 +1,4 @@
-import { cueText, renderCuePanel } from './cue.js?v=3.0.3';
+import { cueText, renderCuePanel } from './cue.js?v=3.0.7';
 import { apiPost } from './utils.js?v=3.0.3';
 const el = (tag, text, cls) => $('<' + tag + '>').text(text !== null && text !== void 0 ? text : '').addClass(cls || '');
 const today = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);

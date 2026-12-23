@@ -1,5 +1,6 @@
+import { songMaterialActions } from './songs.js?v=3.0.8';
 import { saveForm, registerDialogSnapshot, resetDialogBaseline } from './dialogs.js?v=3.0.7';
-import { cueText, renderCue } from './cue.js?v=3.0.3';
+import { cueText, renderCue } from './cue.js?v=3.0.7';
 // public/modules/setlists.js
 import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
 import { apiPost } from './utils.js?v=3.0.3';
@@ -135,9 +136,13 @@ function renderSongDetails(song, number) {
     const body = $('<div>').addClass('track-body');
     if (song.mood)
         body.append($('<div>').addClass('track-line').append($('<small>').text('Настроение'), $('<span>').text(song.mood)));
-    body.append($('<small>').text('Аккорды'), $('<div>').addClass('track-chords').text(song.chords || 'Не добавлены'));
-    if (cueText(song).trim())
-        body.append($('<small>').text('Шпаргалка'), renderCue(cueText(song)));
+    const chords = $('<div>').addClass('track-chords');
+    const cue = $('<div>');
+    const repaint = () => { chords.text(song.chords || 'Не добавлены'); cue.empty().append(renderCue(cueText(song))); };
+    const materials = songMaterialActions(song,repaint);
+    repaint();
+    details.data('song-id',song.id).data('refreshSong',fields => { Object.assign(song,fields); repaint(); materials.data('refreshMaterials')(); });
+    body.append(materials,$('<small>').text('Аккорды'),chords,$('<small>').text('Шпаргалка'),cue);
     if (song.comment)
         body.append($('<small>').text('Комментарий'), $('<div>').addClass('track-comment').text(song.comment));
     return details.append(title, body);
@@ -300,6 +305,11 @@ function renderSongPickerList() {
         wrapper.html('<p style="text-align:center;color:#888;padding:20px;">Ничего не найдено.</p>');
 }
 export function initSetlists() {
+    document.addEventListener('rider:song-updated',e => {
+        $('.setlist-song-details').each(function () {
+            if (String($(this).data('song-id')) === String(e.detail.id)) $(this).data('refreshSong')?.(e.detail.fields);
+        });
+    });
     registerDialogSnapshot('setlistTemplateModal', () => [blockCount, currentTemplateSongs.map(({id,block}) => [id,block])]);
     registerDialogSnapshot('editConcertSongsModal', () => [...pickerSelection].sort((a,b) => a-b));
     $('#add-block-btn').on('click', e => {

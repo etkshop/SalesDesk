@@ -65,6 +65,16 @@ function chordsNotificationBody(string $chords): string {
 $router->add('list', fn() => print json_encode($song->list()));
 
 $router->add('add', function() use ($song) {
+    $name = $_POST['name'] ?? null;
+    $zone = $_POST['zone'] ?? null;
+    if (!is_string($name) || trim($name) === '' || !in_array($zone, ['green','orange','red'], true)) {
+        echo json_encode(['success'=>false,'error'=>'Укажите название и готовность песни']); return;
+    }
+    foreach (['chords','lyrics','cue'] as $field) {
+        if (isset($_POST[$field]) && (!is_string($_POST[$field]) || strlen($_POST[$field]) > 65535)) {
+            echo json_encode(['success'=>false,'error'=>'Некорректный или слишком длинный музыкальный материал']); return;
+        }
+    }
     $id = $song->add($_POST);
     echo json_encode(['success' => true, 'id' => $id]);
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();

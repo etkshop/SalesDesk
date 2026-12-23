@@ -7,100 +7,155 @@ let allSongsData = [];
 let zoneFilter = '';
 let currentMoodFilter = '';
 let currentSearchQuery = '';
-export function loadSongs() {
-    if (navigator.onLine) {
-        apiPost({ action: 'list' }).done(function (data) {
-            allSongsData = data;
-            renderSongs();
-            initSongsSortable();
-            saveToOfflineCache({ songs: data });
+let loadGeneration = 0;
+let expandedSongs = new Set();
+const filterKey = () => 'rider-repertoire-filters:' + (document.querySelector('meta[name="stage-user"]')?.content || '');
+function readFilters() {
+    try { return JSON.parse(sessionStorage.getItem(filterKey()) || '{}') || {}; } catch (_) { return {}; }
+}
+function persistFilters() {
+    try { sessionStorage.setItem(filterKey(), JSON.stringify({zone:zoneFilter,mood:currentMoodFilter,missing:$('#ready-filter').val()})); } catch (_) {}
+}
+function matchesSong(song, zone, mood, query, missing) {
+    return (!zone || song.zone === zone) && (!mood || song.mood === mood) &&
+        (!query || String(song.name || '').toLowerCase().includes(query) || String(song.author || '').toLowerCase().includes(query)) &&
+        (!missing || !String(song[missing] || '').trim());
+}
+function status(text) { $('#repertoire-status').text(text).prop('hidden', !text); }
+function destroySortables() {
+    (window.songsSortableInstances || []).forEach(sortable => sortable.destroy());
+    window.songsSortableInstances = [];
+}
+function notifySongChanged(song, fields) {
+    Object.assign(song, fields);
+    const current = allSongsData.find(s => String(s.id) === String(song.id));
+    if (current) Object.assign(current, fields);
+    // A response started before this edit must not overwrite freshly saved materials.
+    loadGeneration++;
+    document.dispatchEvent(new CustomEvent('rider:song-updated', {detail:{id:song.id,fields}}));
+    applyFilters();
+}
+export function songMaterialActions(song, repaint = () => {}) {
+    const row = $('<div>').addClass('song-material-actions');
+    const buttons = [];
+    const redraw = () => {
+        for (const [button,field,label] of buttons) {
+            const present = !!String(song[field] || '').trim();
+            button.toggleClass('has-material',present).text(label + (present ? ' ✓' : ' +'))
+                .attr('aria-label',(present ? 'Изменить ' : 'Добавить ') + label.toLowerCase() + ' — ' + song.name);
+        }
+    };
+    for (const [field,label,open] of [
+        ['chords','Аккорды',openQuickChords],
+        ['lyrics','Текст',openLyrics],
+        ['cue','Шпаргалка',openCue]
+    ]) {
+        const button = $('<button type="button">').on('click', e => {
+            e.stopPropagation();
+            open(song, () => { notifySongChanged(song,{[field]:song[field]}); repaint(); redraw(); });
         });
+        buttons.push([button,field,label]); row.append(button);
     }
-    else {
+    row.data('refreshMaterials',redraw);
+    redraw();
+    return row;
+}
+
+export function loadSongs() {
+    const generation = ++loadGeneration;
+    if (!navigator.onLine) {
         const cached = loadFromOfflineCache();
-        if (cached && cached.songs) {
-            allSongsData = cached.songs;
-            renderSongs();
-        }
-        else {
-            $('#app').html('<p style="text-align:center;color:#888;padding:40px;">Нет данных. Подключитесь к интернету.</p>');
-        }
+        if (cached && Array.isArray(cached.songs)) { allSongsData = cached.songs; renderSongs(); }
+        status(allSongsData.length ? 'Нет сети. Показаны ранее загруженные песни; изменения требуют подключения.' : 'Нет подключения. Подключитесь к интернету, чтобы загрузить репертуар.');
+        return;
     }
+    if (!allSongsData.length) status('Загрузка репертуара…');
+    return apiPost({action:'list'},true).done(data => {
+        if (generation !== loadGeneration || !Array.isArray(data)) return;
+        allSongsData = data;
+        renderSongs();
+        saveToOfflineCache({songs:data});
+    }).fail(() => {
+        if (generation === loadGeneration) status('Не удалось загрузить репертуар. Повторите обновление.');
+    });
 }
 function renderSongs() {
+    destroySortables();
     $('#green-body, #orange-body, #red-body').empty();
     allSongsData.forEach(song => {
-        $('#' + song.zone + '-body').append(createRow(song));
+        if (['green','orange','red'].includes(song.zone)) $('#' + song.zone + '-body').append(createRow(song));
     });
     applyFilters();
+    if (navigator.onLine) initSongsSortable();
 }
 function createRow(song) {
     const card = $('<article>').addClass('repertoire-card').data('id', song.id).data('zone', song.zone);
-    const head = $('<button type="button">').addClass('track-head').attr('aria-expanded', 'false');
+    const isOpen = expandedSongs.has(String(song.id));
+    const head = $('<button type="button">').addClass('track-head').attr({'aria-expanded':String(isOpen),'aria-controls':'song-details-'+song.id});
     head.append($('<span>').addClass('track-indicator'), $('<span>').addClass('track-name').append($('<strong>').text(song.name), $('<small>').text(song.author || '')), $('<span>').addClass('track-meta').append($('<strong>').text(song.key || '—'), $('<small>').text(Number(song.bpm) > 0 ? song.bpm + ' BPM' : '— BPM')), $('<span>').addClass('track-chevron'));
-    const body = $('<div>').addClass('track-body').attr('hidden', true);
+    const body = $('<div>').addClass('track-body').attr('id','song-details-'+song.id).prop('hidden',!isOpen);
     if (song.mood)
         body.append($('<div>').addClass('track-line').append($('<small>').text('Настроение'), $('<span>').text(song.mood)));
-    const chordsButton = $('<button type="button">').addClass('track-chords quick-chords-trigger');
-    const chordsText = $('<span>');
-    const paintChords = () => { chordsText.text(song.chords || '+ Добавить аккорды'); chordsButton.toggleClass('empty-chords', !song.chords); };
-    chordsButton.append(chordsText, $('<span aria-hidden="true">').html('<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m16 3 5 5-12 12-6 1 1-6zM14 5l5 5"/></svg>')).on('click', () => openQuickChords(song, paintChords));
-    paintChords();
-    body.append($('<small>').text('Аккорды'), chordsButton);
-    const lyricsButton = $('<button type="button">').addClass('track-chords').text(song.lyrics ? 'Текст добавлен · Изменить' : '+ Добавить текст');
-    lyricsButton.on('click', () => {
-        $('#lyrics-title').text(song.name);
-        $('#lyrics-text').val(song.lyrics || '');
-        $('#lyricsModal').css('display', 'flex');
-        $('#lyrics-form').off('submit').on('submit', function (e) {
-            e.preventDefault();
-            const lyrics = $('#lyrics-text').val();
-            saveForm('lyrics-form', { action: 'edit_lyrics', id: song.id, lyrics }).done(() => { song.lyrics = lyrics; lyricsButton.text(lyrics.trim() ? 'Текст добавлен · Изменить' : '+ Добавить текст'); saveToOfflineCache({ songs: allSongsData }); $('#lyricsModal').hide(); });
-        });
-    });
-    body.append($('<small>').text('Текст песни'), lyricsButton);
-    const cueButton = $('<button type="button">').addClass('track-chords quick-chords-trigger cue-trigger');
-    const cueBody = $('<span>').addClass('cue-button-body');
-    const repaintCue = () => { cueBody.empty(); const text = cueText(song); if (text.trim())
-        cueBody.append(renderCue(text));
-    else
-        cueBody.text('+ Добавить шпаргалку'); cueButton.toggleClass('empty-chords', !text.trim()); };
-    cueButton.append(cueBody, $('<span aria-hidden="true">').text('✎')).on('click', () => openCue(song, repaintCue));
-    repaintCue();
-    body.append($('<small>').text('Шпаргалка'), cueButton);
+    const chords = $('<div>').addClass('track-chords');
+    const lyrics = $('<small>');
+    const cue = $('<div>');
+    const repaint = () => {
+        chords.text(song.chords || 'Аккорды не добавлены');
+        lyrics.text(String(song.lyrics || '').trim() ? 'Текст добавлен' : 'Текст не добавлен');
+        cue.empty().append(renderCue(cueText(song)));
+    };
+    repaint();
+    const materials = songMaterialActions(song,repaint);
+    card.data('refreshSong',fields => { Object.assign(song,fields); repaint(); materials.data('refreshMaterials')(); });
+    body.append($('<small>').text('Аккорды'),chords,lyrics,$('<small>').text('Шпаргалка'),cue);
     if (song.comment)
         body.append($('<small>').text('Комментарий'), $('<div>').addClass('track-comment').text(song.comment));
     const actions = $('<div>').addClass('track-actions');
-    actions.append($('<button type="button">').text('Изменить').on('click', () => openEditSongModal(song)), $('<button type="button">').addClass('danger-action').text('Удалить').on('click', () => { if (confirm('Удалить запись?'))
+    actions.append($('<button type="button">').text('Изменить').on('click', () => openEditSongModal(song)), $('<button type="button">').addClass('danger-action').text('Удалить').on('click', () => { if (confirm('Удалить песню «' + song.name + '»?'))
         apiPost({ action: 'delete', id: song.id }).done(() => loadSongs()); }));
     body.append(actions);
-    head.on('click', () => { const open = head.attr('aria-expanded') !== 'true'; head.attr('aria-expanded', String(open)); body.prop('hidden', !open); });
-    return card.append(head, body);
+    head.on('click', () => {
+        const open = head.attr('aria-expanded') !== 'true';
+        head.attr('aria-expanded',String(open)); body.prop('hidden',!open);
+        if (open) expandedSongs.add(String(song.id)); else expandedSongs.delete(String(song.id));
+    });
+    return card.append(head,materials,body);
 }
 function applyFilters() {
-    allSongsData.forEach(song => {
-        const $row = $('#app .repertoire-card').filter(function () { return String($(this).data('id')) === String(song.id); });
-        if (!$row.length)
-            return;
-        const matchMood = !currentMoodFilter || song.mood === currentMoodFilter;
-        const matchSearch = !currentSearchQuery ||
-            (song.name || '').toLowerCase().includes(currentSearchQuery) ||
-            (song.author || '').toLowerCase().includes(currentSearchQuery);
-        const missing = $('#ready-filter').val();
-        $row.toggle(matchMood && matchSearch && (!missing || !String(song[missing] || '').trim()));
+    const byId = new Map(allSongsData.map(song => [String(song.id),song]));
+    const counts = {green:0,orange:0,red:0};
+    const missing = $('#ready-filter').val();
+    $('#app .repertoire-card').each(function () {
+        const song = byId.get(String($(this).data('id')));
+        const match = !!song && matchesSong(song,zoneFilter,currentMoodFilter,currentSearchQuery,missing);
+        $(this).toggle(match);
+        if (match && Object.hasOwn(counts,song.zone)) counts[song.zone]++;
     });
-    $("#app .zone").each(function () { $(this).toggle(!zoneFilter || $(this).hasClass(zoneFilter)); });
-    updateZoneCounts();
+    $('#app .zone').each(function () { $(this).toggle(!zoneFilter || $(this).hasClass(zoneFilter)); });
+    for (const zone of Object.keys(counts)) $('#count-'+zone).text(counts[zone]);
+    const total = Object.values(counts).reduce((a,b)=>a+b,0);
+    $('#repertoire-count').text('Найдено: '+total+' из '+allSongsData.length);
+    $('#repertoire-empty').prop('hidden',total!==0 || !navigator.onLine || !allSongsData.length);
+    if (navigator.onLine) status(allSongsData.length ? '' : 'В репертуаре пока нет песен.');
+    persistFilters();
 }
-function updateZoneCounts() {
-    ['green', 'orange', 'red'].forEach(zone => {
-        $('#count-' + zone).text($('#app #' + zone + '-body .repertoire-card:visible').length);
+function syncFilterButtons() {
+    $('[data-zone-filter]').each(function () {
+        const active = this.dataset.zoneFilter === zoneFilter;
+        $(this).toggleClass('active',active).attr('aria-pressed',String(active));
     });
+    $('#mood-filters .chip').each(function () {
+        const active = (this.dataset.mood || '') === currentMoodFilter;
+        $(this).toggleClass('active',active).attr('aria-pressed',String(active));
+    });
+}
+function clearFilters() {
+    zoneFilter = currentMoodFilter = currentSearchQuery = '';
+    $('#ready-filter,#search-input').val('');
+    syncFilterButtons(); applyFilters();
 }
 function initSongsSortable() {
-    if (window.songsSortableInstances)
-        window.songsSortableInstances.forEach(s => s.destroy());
-    window.songsSortableInstances = [];
+    destroySortables();
     ['green', 'orange', 'red'].forEach(zone => {
         const el = document.getElementById(zone + '-body');
         if (!el)
@@ -130,14 +185,18 @@ function initSongsSortable() {
 }
 function openAddSongModal(zone) {
     $('#modal-title').text('Добавить в ' + (ZONE_LABELS[zone] || zone));
-    $('#edit-id').val('');
     $('#song-form')[0].reset();
+    $('#edit-id').val('');
     $('#form-zone').val(zone);
+    $('#new-song-materials').prop('hidden',false);
+    $('#form-lyrics,#form-cue').val('');
     $('#modal').css('display', 'flex');
     setTimeout(() => $('#form-name').focus(), 100);
 }
 function openEditSongModal(song) {
     $('#modal-title').text('Редактировать');
+    $('#new-song-materials').prop('hidden',true);
+    $('#form-lyrics,#form-cue').val('');
     $('#edit-id').val(song.id);
     $('#form-zone').val(song.zone);
     $('#form-author').val(song.author || '');
@@ -152,6 +211,20 @@ function openEditSongModal(song) {
 }
 let quickChordsTarget = null;
 let quickChordsBusy = false;
+function openLyrics(song,repaint) {
+    $('#lyrics-title').text(song.name);
+    $('#lyrics-text').val(song.lyrics || '');
+    $('#lyricsModal').css('display','flex');
+    $('#lyrics-form').off('submit').on('submit',e => {
+        e.preventDefault();
+        const lyrics = $('#lyrics-text').val();
+        saveForm('lyrics-form',{action:'edit_lyrics',id:song.id,lyrics}).done(() => {
+            song.lyrics = lyrics;
+            repaint();
+            $('#lyricsModal').hide();
+        });
+    });
+}
 function openQuickChords(song, repaint) {
     if (quickChordsBusy)
         return;
@@ -163,7 +236,18 @@ function openQuickChords(song, repaint) {
     $('#quick-chords').trigger('focus');
 }
 export function initSongs() {
+    const saved = readFilters();
+    zoneFilter = ['green','orange','red'].includes(saved.zone) ? saved.zone : '';
+    currentMoodFilter = ['Медляк','Фон','Танцы','Разрыв','Спец'].includes(saved.mood) ? saved.mood : '';
+    $('#ready-filter').val(['lyrics','chords','cue'].includes(saved.missing) ? saved.missing : '');
+    syncFilterButtons();
     $('#ready-filter').on('change', applyFilters);
+    $('#clear-repertoire-filters').on('click',clearFilters);
+    document.addEventListener('rider:song-updated',e => {
+        $('#app .repertoire-card').each(function () {
+            if (String($(this).data('id')) === String(e.detail.id)) $(this).data('refreshSong')?.(e.detail.fields);
+        });
+    });
     initCue();
     $('[data-lyrics-tag]').on('click', function () { const t = document.getElementById('lyrics-text'); t.setRangeText('\n[' + this.dataset.lyricsTag + ']\n', t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
     $('#quick-chords-form').on('submit', function (e) {
@@ -180,18 +264,14 @@ export function initSongs() {
             }
             song.chords = chords;
             repaint();
-            const current = allSongsData.find(s => String(s.id) === String(song.id));
-            if (current)
-                current.chords = chords;
             $('#chordsModal').hide();
         }).always(() => { quickChordsBusy = false; });
     });
-    $(document).on("click", "[data-zone-filter]", function () { zoneFilter = $(this).attr("data-zone-filter"); $(this).addClass("active").siblings().removeClass("active"); applyFilters(); });
+    $(document).on("click", "[data-zone-filter]", function () { zoneFilter = $(this).attr("data-zone-filter"); syncFilterButtons(); applyFilters(); });
     // Фильтры
     $('#mood-filters').on('click', '.chip', function () {
-        $('#mood-filters .chip').removeClass('active');
-        $(this).addClass('active');
         currentMoodFilter = $(this).data('mood') || '';
+        syncFilterButtons();
         applyFilters();
     });
     $('#search-input').on('input', function () {
@@ -213,10 +293,14 @@ export function initSongs() {
             chords: $('#form-chords').val(),
             comment: $('#form-comment').val()
         };
-        if (id)
-            data.id = id;
+        if (id) data.id = id;
+        else { data.lyrics = $('#form-lyrics').val(); data.cue = $('#form-cue').val(); }
         saveForm('song-form', data).done(res => { if (res.success) {
             $('#modal').hide();
+            if (!id && res.id) {
+                expandedSongs.add(String(res.id));
+                clearFilters();
+            }
             loadSongs();
         } });
     });

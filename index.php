@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.7';
+$scriptVersion = '3.0.8';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -49,8 +49,9 @@ $scriptVersion = '3.0.7';
 <!-- ================= ПЕСНИ ================= -->
 <section id="screen-calendar" class="screen"><div id="calendar3"></div></section>
 <section id="screen-songs" class="screen"><div class="subnav3"><button type="button" data-screen3="songs" aria-pressed="true">Песни</button><button type="button" data-screen3="setlists" aria-pressed="false">Сетлисты</button></div>
-    <div class="toolbar"><select id="ready-filter" aria-label="Готовность"><option value="">Все песни</option><option value="lyrics">Без текста</option><option value="chords">Без аккордов</option></select>
-        <input type="text" id="search-input" placeholder=" Поиск по названию или автору…">
+    <div class="toolbar"><select id="ready-filter" aria-label="Музыкальные материалы"><option value="">Все материалы</option><option value="lyrics">Без текста</option><option value="chords">Без аккордов</option><option value="cue">Без шпаргалки</option></select>
+        <input type="search" id="search-input" aria-label="Поиск по названию или автору" placeholder="Поиск по названию или автору…">
+        <div class="repertoire-filter-summary"><span id="repertoire-count" role="status" aria-live="polite"></span><button type="button" id="clear-repertoire-filters">Сбросить фильтры</button></div>
         <div class="filter-chips" id="mood-filters">
             <button class="chip active" data-mood="">Все</button>
             <button class="chip" data-mood="Медляк"> Медляк</button>
@@ -60,7 +61,7 @@ $scriptVersion = '3.0.7';
             <button class="chip" data-mood="Спец">⚪ Спец</button>
         </div>
     </div>
-    <div class="zone-tabs"><button data-zone-filter="" class="active">Все</button><button data-zone-filter="green">Точняки</button><button data-zone-filter="orange">Не точняки</button><button data-zone-filter="red">Новые</button></div><div id="app">
+    <div class="zone-tabs"><button data-zone-filter="" class="active">Все</button><button data-zone-filter="green">Точняки</button><button data-zone-filter="orange">Не точняки</button><button data-zone-filter="red">Новые</button></div><p id="repertoire-status" role="status" hidden></p><p id="repertoire-empty" hidden>Ничего не найдено. Измените или сбросьте фильтры.</p><div id="app">
         <?php foreach (['green'=>' Точняки','orange'=>' Не точняки','red'=>' Новые'] as $z=>$title): ?>
         <div class="zone <?= $z ?>">
             <h2 class="zone-header">
@@ -140,6 +141,10 @@ $scriptVersion = '3.0.7';
                 </select>
             </label>
             <label>Аккорды<textarea id="form-chords" rows="4" placeholder="Куплет: Am – F – C – G"></textarea></label>
+            <div id="new-song-materials" hidden>
+                <label>Текст песни<textarea id="form-lyrics" rows="5" placeholder="Текст песни (необязательно)"></textarea></label>
+                <label>Шпаргалка<textarea id="form-cue" rows="4" placeholder="Паузы, вступления, финал…"></textarea></label>
+            </div>
             <label>Комментарий<textarea id="form-comment" rows="3"></textarea></label>
             <div class="modal-form-actions">
                 <button type="button" class="btn-cancel-modal">Отмена</button>

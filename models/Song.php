@@ -20,8 +20,8 @@ class Song {
         )['m'] ?? 0;
 
         $this->db->query(
-            "INSERT INTO songs (author, name, bpm, `key`, mood, zone, sort_order, comment, chords)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO songs (author, name, bpm, `key`, mood, zone, sort_order, comment, chords, lyrics, cue)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             [
                 $data['author'] ?? '',
                 $data['name'],
@@ -32,6 +32,8 @@ class Song {
                 $maxOrder + 1,
                 $data['comment'] ?? '',
                 $data['chords'] ?? '',
+                $data['lyrics'] ?? '',
+                $data['cue'] ?? '',
             ]
         );
         return (int) $this->db->lastInsertId();
