@@ -14,6 +14,7 @@ let pickerSelection = new Set();
 let templateLoadGeneration = 0;
 let templateLoading = false;
 let templateSaving = false;
+let onTemplateCreated = null;
 
 function applyBlockSelection(songs, block, selection) {
     const kept = songs.filter(s => s.block !== block || selection.has(s.id));
@@ -164,8 +165,9 @@ function fillConcertSelect(data) {
         select.val(selected);
     }
 }
-function openTemplateModal(setlist = null, prefillName = '') {
+function openTemplateModal(setlist = null, prefillName = '', onCreated = null) {
     if (templateSaving) return;
+    onTemplateCreated = onCreated;
     const generation = ++templateLoadGeneration;
     templateLoading = !!setlist;
     currentTemplateSongs = [];
@@ -334,6 +336,8 @@ export function initSetlists() {
         saveForm('template-form', data).done(res => {
             if (res.success) {
                 $('#setlistTemplateModal').hide();
+                if (!id && res.id && typeof onTemplateCreated === 'function') onTemplateCreated({id:res.id,name,song_count:sortedSongs.length});
+                onTemplateCreated = null;
                 loadSetlistsTemplates();
             } else {
                 alert('Сервер не подтвердил сохранение. Введённые данные остались в форме.');

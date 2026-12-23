@@ -259,9 +259,28 @@ $router->add('delete_template', function() use ($setlist) {
 });
 
 // ===== КОНЦЕРТЫ =====
+$validateConcert = static function (array $data): ?string {
+    $name = $data['name'] ?? null;
+    $date = $data['date'] ?? null;
+    if (!is_string($name) || trim($name) === '' || !is_string($date) || !preg_match('/^\d{4}-\d{2}-\d{2}$/D',$date)) return 'Укажите название и дату концерта';
+    [$y,$m,$d] = array_map('intval',explode('-',$date));
+    if (!checkdate($m,$d,$y)) return 'Некорректная дата концерта';
+    foreach (['time','soundcheck_time'] as $field) {
+        $value = $data[$field] ?? '';
+        if (!is_string($value) || ($value !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D',$value))) return 'Некорректное время концерта';
+    }
+    if (!in_array($data['status'] ?? '0',['0','1',0,1],true)) return 'Некорректный статус концерта';
+    $template = $data['template_id'] ?? '';
+    if ($template !== '' && $template !== null) {
+        $id = filter_var($template,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+        if (!$id || !Database::getInstance()->fetchOne("SELECT id FROM setlists WHERE id=?",[$id])) return 'Сетлист не найден';
+    }
+    return null;
+};
 $router->add('list_concerts', fn() => print json_encode($concert->list()));
 
-$router->add('add_concert', function() use ($concert) {
+$router->add('add_concert', function() use ($concert, $validateConcert) {
+    if ($error = $validateConcert($_POST)) { echo json_encode(['success'=>false,'error'=>$error]); return; }
     $id = $concert->add($_POST);
     echo json_encode(['success' => true, 'id' => $id]);
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
@@ -282,7 +301,7 @@ $router->add('add_concert', function() use ($concert) {
     );
 });
 
-$router->add('update_concert', function() use ($concert) {
+$router->add('update_concert', function() use ($concert, $validateConcert) {
     $id = (int) ($_POST['id'] ?? 0);
 
     if ($id <= 0) {
@@ -294,6 +313,8 @@ $router->add('update_concert', function() use ($concert) {
         return;
     }
 
+    if ($error = $validateConcert($_POST)) { echo json_encode(['success'=>false,'error'=>$error]); return; }
+    if (!Database::getInstance()->fetchOne("SELECT id FROM concerts WHERE id=?",[$id])) { echo json_encode(['success'=>false,'error'=>'Концерт не найден']); return; }
     $concert->update($id, $_POST);
 
     echo json_encode(['success' => true]);
@@ -334,6 +355,27 @@ $router->add('delete_concert', function() use ($concert) {
 });
 
 // ===== КОНТЕНТ =====
+$router->add('concert_content', function() use ($content) {
+    $id = filter_var($_POST['concert_id'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    if (!$id) { echo json_encode(['success'=>false,'error'=>'Некорректный концерт']); return; }
+    echo json_encode(['success'=>true,'items'=>$content->forConcert($id)]);
+});
+$router->add('create_concert_tasks', function() use ($content) {
+    $id = filter_var($_POST['concert_id'] ?? null,FILTER_VALIDATE_INT,['options'=>['min_range'=>1]]);
+    $raw = $_POST['kinds'] ?? null;
+    $kinds = is_string($raw) ? json_decode($raw,true) : null;
+    $platform = $_POST['platform'] ?? null;
+    if (!$id || !is_array($kinds) || !$kinds || count($kinds)>3 ||
+        count(array_filter($kinds,'is_string')) !== count($kinds) ||
+        !is_string($platform) || !$platform || array_diff(explode(',',$platform),['vk','inst','tg'])) {
+        echo json_encode(['success'=>false,'error'=>'Выберите задачи и площадки']); return;
+    }
+    try {
+        echo json_encode(['success'=>true] + $content->createConcertTasks($id,$kinds,implode(',',array_unique(explode(',',$platform)))));
+    } catch (InvalidArgumentException $e) {
+        echo json_encode(['success'=>false,'error'=>$e->getMessage()]);
+    }
+});
 $router->add('get_content_counts', function() use ($content, $idea, $concert) {
     $month = (int) ($_POST['month'] ?? date('n'));
     $year = (int) ($_POST['year'] ?? date('Y'));

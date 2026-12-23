@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.9';
+$scriptVersion = '3.0.10';
 ?>
 <!DOCTYPE html>
 <html lang="ru">

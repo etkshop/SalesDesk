@@ -63,11 +63,13 @@ function createContentItem(item) {
     actions.append($('<button>').addClass('btn-done' + (item.is_done == 1 ? ' active' : '')).attr({ 'type': 'button', 'title': item.is_done == 1 ? 'Вернуть в работу' : 'Отметить выполненной', 'aria-label': item.is_done == 1 ? 'Вернуть в работу' : 'Отметить выполненной' }).attr('aria-pressed', item.is_done == 1 ? 'true' : 'false').html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l4 4L19 6"/></svg>').on('click', () => {
         apiPost({ action: 'toggle_content_done', id: item.id, is_done: item.is_done == 1 ? 0 : 1 }).done(() => {
             refreshContent();
+            document.dispatchEvent(new CustomEvent('rider:content-changed'));
         });
     }), $('<button>').addClass('btn-edit-content').attr({ 'type': 'button', 'title': 'Редактировать', 'aria-label': 'Редактировать' }).html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9M16 4l4 4L8 20H4v-4L16 4z"/></svg>').on('click', () => openContentModal(item, item.date)), $('<button>').addClass('btn-delete-content').attr({ 'type': 'button', 'title': 'Удалить', 'aria-label': 'Удалить' }).html('<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg>').on('click', () => {
         if (confirm('Удалить?'))
             apiPost({ action: 'delete_content', id: item.id }).done(() => {
                 refreshContent();
+                document.dispatchEvent(new CustomEvent('rider:content-changed'));
             });
     }));
     const more = $('<details class="task-more302">').append($('<summary>').text("Подробнее"));
@@ -138,6 +140,7 @@ export function initContent() {
             if (res.success) {
                 $('#contentModal').hide();
                 refreshContent();
+                document.dispatchEvent(new CustomEvent('rider:content-changed'));
             }
             else
                 alert('Ошибка сохранения');

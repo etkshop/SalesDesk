@@ -12,7 +12,9 @@ class Concert {
         return $this->db->fetchAll("
             SELECT c.*,
                 s.name AS setlist_name,
-                (SELECT COUNT(*) FROM setlist_songs WHERE setlist_id = c.setlist_id) AS song_count
+                (SELECT COUNT(*) FROM setlist_songs WHERE setlist_id = c.setlist_id) AS song_count,
+                (SELECT COUNT(*) FROM content WHERE concert_id = c.id) AS task_count,
+                (SELECT COUNT(*) FROM content WHERE concert_id = c.id AND is_done = 0 AND stage <> 'published') AS pending_task_count
             FROM concerts c
             LEFT JOIN setlists s ON s.id = c.setlist_id
             ORDER BY c.date ASC, c.time ASC, c.id ASC

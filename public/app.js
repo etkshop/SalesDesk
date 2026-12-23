@@ -1,13 +1,13 @@
 import { initDialogs } from './modules/dialogs.js?v=3.0.7';
-import { initCalendar3 } from './modules/calendar3.js?v=3.0.3';
+import { initCalendar3 } from './modules/calendar3.js?v=3.0.10';
 // public/app.js — точка входа фронтенда
 import { initUI } from './modules/ui.js?v=3.0.9';
 import { api, escapeHtml, nl2br, autoResizeTextarea } from './modules/utils.js?v=3.0.3';
 import { initNavigation, goToScreen } from './modules/navigation.js?v=3.0.3';
 import { initSongs } from './modules/songs.js?v=3.0.8';
-import { initSetlists } from './modules/setlists.js?v=3.0.9';
-import { initConcerts } from './modules/concerts.js?v=3.0.9';
-import { initContent } from './modules/content.js?v=3.0.7';
+import { initSetlists } from './modules/setlists.js?v=3.0.10';
+import { initConcerts } from './modules/concerts.js?v=3.0.10';
+import { initContent } from './modules/content.js?v=3.0.10';
 import { initIdeas } from './modules/ideas.js?v=3.0.7';
 import { initOfflineIndicator } from './modules/offline.js?v=3.0.3';
 import { initPullToRefresh } from './modules/pullToRefresh.js?v=3.0.7';

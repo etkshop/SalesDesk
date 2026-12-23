@@ -1,24 +1,36 @@
-import { saveForm, closeDialog } from './dialogs.js?v=3.0.7';
+import { saveForm, closeDialog, toast } from './dialogs.js?v=3.0.7';
 // public/modules/concerts.js
 import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
 import { apiPost, formatDateRu } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
-let concertPeriod = "future", concertData = [];
+let concertPeriod = "future", concertData = [], concertLoad = 0;
+let concertEditorGeneration = 0, selectedSetlist = '';
+let taskDialog = null;
+const taskTypes = [['announcement','Анонс',-3],['reminder','Напоминание',0],['report','Фотоотчёт',1]];
+function taskDate(date, offset) {
+    const d = new Date(date+'T12:00:00'); d.setDate(d.getDate()+offset);
+    return Number.isNaN(d.getTime()) ? '' : d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function updateSetlistLink(value) {
+    selectedSetlist=String(value || '');
+    $('#open-concert-setlist').toggle(!!selectedSetlist).data('setlist-id',selectedSetlist || null);
+}
 const todayKey = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 export function loadConcerts() {
+    const generation=++concertLoad;
     if (navigator.onLine) {
-        apiPost({ action: 'list_concerts' }).done(function (data) {
+        apiPost({ action: 'list_concerts' },true).done(function (data) {
+            if(generation!==concertLoad || !Array.isArray(data)) return;
             concertData = data;
             renderConcerts(data);
             saveToOfflineCache({ concerts: data });
-        });
+        }).fail(()=>{if(generation===concertLoad)$('#setlists-container').prepend($('<p role="status">').text('Не удалось обновить концерты. Повторите загрузку.'));});
     }
     else {
         const cached = loadFromOfflineCache();
-        if (cached && cached.concerts)
-            renderConcerts(cached.concerts, true);
-        else
-            $('#setlists-container').html('<p style="text-align:center;color:#888;padding:20px;">Нет концертов.</p>');
+        if (cached && cached.concerts) renderConcerts(cached.concerts, true);
+        else if(concertData.length) renderConcerts(concertData,true);
+        else $('#setlists-container').text('Нет подключения. Концерты не загружены.');
     }
 }
 function renderConcerts(data, offline = false) {
@@ -72,7 +84,10 @@ function renderConcerts(data, offline = false) {
         else
             setlistRow.text(' Сетлист не выбран');
         details.append(setlistRow);
+        if(concert.setlist_id) info.append($('<div>').addClass('concert-task-summary').text('Сетлист: '+(concert.setlist_name || 'Без названия')+' · '+(concert.song_count || 0)+' песен'));
+        else info.append($('<div>').addClass('concert-task-summary').text('Сетлист не выбран'));
         info.append(details);
+        if(!offline) info.append($('<button type="button">').addClass('concert-create-task').text('Связанные задачи: '+(concert.task_count || 0)+' · в работе: '+(concert.pending_task_count || 0)).on('click',()=>showConcertTasks(concert)));
         if (concert.setlist_id && !offline)
             info.append($("<button>").addClass("stage-launch").text("На сцену").on("click", () => window.openStage(concert.setlist_id, concert.name)),
                 $('<button type="button">').addClass('concert-create-task').text('Подготовить без сети').on('click',()=>window.prepareStage(concert.setlist_id,concert.name)));
@@ -97,8 +112,10 @@ function renderConcerts(data, offline = false) {
     });
 }
 function openConcertModal(concert = null, date = null) {
+    concertEditorGeneration++;
     $('#setlist-form')[0].reset();
     fillConcertModal(concert);
+    updateSetlistLink($('#concert-base-setlist').val());
     if (!concert && date) $('#setlist-date').val(date);
     $('#setlistModal').css('display', 'flex');
     if ((window.allSetlistsTemplates ? window.allSetlistsTemplates() : []).length === 0) {
@@ -185,24 +202,29 @@ export function initConcerts() {
     $('#concert-base-setlist').on('change', function () {
         const val = $(this).val();
         if (val === '__new__') {
-            $(this).val('');
-            window.openTemplateModal(null, 'Сетлист для @' + ($('#setlist-name').val() || 'без названия'));
-        }
-        else {
-            $('#open-concert-setlist').toggle(!!val).data('setlist-id', val || null);
-        }
+            $(this).val(selectedSetlist);
+            const generation=concertEditorGeneration;
+            window.openTemplateModal(null, 'Сетлист для ' + ($('#setlist-name').val() || 'концерта'), created=>{
+                if(generation!==concertEditorGeneration || !$('#setlistModal').is(':visible'))return;
+                const select=$('#concert-base-setlist');
+                if(!select.find('option').toArray().some(o=>o.value===String(created.id)))select.append($('<option>').val(created.id).text(created.name+' ('+created.song_count+' песен)'));
+                select.val(String(created.id));
+                updateSetlistLink(created.id);
+                toast('Сетлист создан и выбран. Сохраните концерт.');
+            });
+        } else updateSetlistLink(val);
     });
     $('#open-concert-setlist').on('click', function () {
         const setlistId = $(this).data('setlist-id');
         if (!setlistId)
             return;
-        if (!closeDialog('setlistModal')) return;
-        window.setPendingSetlistId(parseInt(setlistId));
-        window.goToScreen('setlists');
+        const template=(window.allSetlistsTemplates?.() || []).find(s=>String(s.id)===String(setlistId));
+        window.openTemplateModal(template || {id:setlistId,name:$('#concert-base-setlist option:selected').text()});
     });
     $('#setlist-form').on('submit', e => {
         e.preventDefault();
         const id = $('#setlist-id').val();
+        const old = concertData.find(x=>String(x.id)===String(id));
         const data = {
             action: id ? 'update_concert' : 'add_concert',
             name: $('#setlist-name').val(),
@@ -218,11 +240,71 @@ export function initConcerts() {
         if (id)
             data.id = id;
         saveForm('setlist-form', data).done(res => { if (!res.success)
-            return; $('#setlistModal').hide(); loadConcerts(); if (!id && Number(data.status) === 1 && res.id)
-            offerTasks(data, res.id); });
+            return; $('#setlistModal').hide(); loadConcerts();
+            if (Number(data.status)===1 && (!id || (old && Number(old.status)!==1))) offerTasks({...data,id:res.id || id}); });
     });
     window.loadConcerts = loadConcerts;
     window.openConcertModal = openConcertModal;
+    window.showConcertTasks = showConcertTasks;
+    document.addEventListener('rider:content-changed',()=>{if($('#screen-concerts').hasClass('active'))loadConcerts();});
 }
-function offerTasks(data, id) { const dialog = $('<dialog class="tasks3">').append($('<h3>').text('Создать связанные задачи?')); const options = [['Анонс', -3], ['Напоминание', 0], ['Фотоотчёт', 1]]; const inputs = options.map(([name, offset]) => { const input = $('<input type="checkbox">').prop('checked', offset <= 0); dialog.append($('<label>').append(input, document.createTextNode(' ' + name))); return input; }); const close = () => dialog[0].close(); dialog.on('close', () => dialog.remove()); dialog.append($('<button>').text('Пропустить').on('click', close), $('<button>').text('Создать').on('click', function () { dialog.find('button').prop('disabled', true); const jobs = options.filter((_, i) => inputs[i].prop('checked')).map(([name, offset]) => { const d = new Date(data.date + 'T12:00:00'); d.setDate(d.getDate() + offset); const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; return apiPost({ action: 'add_content', date, platform: 'vk,inst,tg', topic: name + ': ' + data.name, type: 'пост', concert_id: id, stage: 'planned' }); }); Promise.allSettled(jobs).then(results => { if (results.some(r => r.status === 'rejected'))
-    alert('Часть задач не сохранена. Проверьте планы.'); close(); }); })); $('body').append(dialog); dialog[0].showModal(); }
+function closeTaskDialog() { if(taskDialog?.[0]?.open)taskDialog[0].close(); }
+function makeTaskDialog(title) {
+    closeTaskDialog();
+    const dialog=$('<dialog class="tasks3 concert-tasks310">').attr('aria-label',title).append($('<h3>').text(title));
+    taskDialog=dialog;
+    dialog.on('close',()=>{dialog.remove();if(taskDialog===dialog)taskDialog=null;});
+    $('body').append(dialog);dialog[0].showModal();return dialog;
+}
+function showConcertTasks(concert) {
+    const dialog=makeTaskDialog('Задачи: '+concert.name);
+    const list=$('<div role="status">').text('Загрузка…');
+    const actions=$('<div>').addClass('concert-task-actions');
+    const add=$('<button type="button">').text('+ Своя задача').on('click',()=>{dialog[0].close();window.openContentModal({concert_id:concert.id,concert_name:concert.name,concert_date:concert.date,platform:'vk',type:'пост'},todayKey());});
+    if(Number(concert.status)===1)actions.append($('<button type="button">').text('Типовые задачи').on('click',()=>{dialog[0].close();offerTasks(concert);}));
+    actions.append(add,$('<button type="button">').text('Закрыть').on('click',()=>dialog[0].close()));
+    dialog.append(list,actions);
+    apiPost({action:'concert_content',concert_id:concert.id},true).done(res=>{
+        if(!dialog[0].open)return;
+        list.empty();
+        if(!Array.isArray(res.items)){list.text('Некорректный ответ сервера');return;}
+        if(!res.items.length)list.text('Связанных задач пока нет.');
+        res.items.forEach(item=>{
+            const status={planned:'Запланировано',working:'В работе',ready:'Готово',published:'Опубликовано'}[item.stage] || 'Запланировано';
+            list.append($('<button type="button">').addClass('concert-linked-task').append($('<strong>').text(item.topic),$('<small>').text(formatDateRu(item.date)+' · '+status)).on('click',()=>{dialog[0].close();window.openContentModal(item,item.date);}));
+        });
+    }).fail(()=>{if(dialog[0].open)list.text('Не удалось загрузить связанные задачи.');});
+}
+function offerTasks(concert) {
+    const dialog=makeTaskDialog('Типовые задачи: '+concert.name);
+    const picks=taskTypes.map(([kind,label,offset])=>{
+        const cb=$('<input type="checkbox">').val(kind).prop('checked',offset<=0);
+        dialog.append($('<label>').append(cb,document.createTextNode(' '+label+' · '+formatDateRu(taskDate(concert.date,offset)))));
+        return cb;
+    });
+    const platforms=$('<div>').append($('<strong>').text('Площадки'));
+    const channels=['vk','inst','tg'].map((value,i)=>{
+        const cb=$('<input type="checkbox">').val(value).prop('checked',i===0);
+        platforms.append($('<label>').append(cb,document.createTextNode(' '+['VK','Instagram','Telegram'][i])));
+        return cb;
+    });
+    const feedback=$('<p role="status">').text('Уже существующие задачи с тем же названием не дублируются.');
+    let busy=false;
+    dialog.on('cancel',e=>{if(busy)e.preventDefault();});
+    dialog.append(platforms,feedback,$('<button type="button">').text('Пропустить').on('click',()=>dialog[0].close()),
+        $('<button type="button">').text('Создать').on('click',()=>{
+            if(busy)return;
+            const kinds=picks.filter(cb=>cb.prop('checked')).map(cb=>cb.val());
+            const platform=channels.filter(cb=>cb.prop('checked')).map(cb=>cb.val()).join(',');
+            if(!kinds.length||!platform){feedback.text('Выберите хотя бы одну задачу и площадку.');return;}
+            busy=true;dialog.find('button,input').prop('disabled',true);feedback.text('Сохранение…');
+            apiPost({action:'create_concert_tasks',concert_id:concert.id,kinds:JSON.stringify(kinds),platform},true).done(res=>{
+                feedback.text('Создано: '+res.created+' · уже было: '+res.skipped);
+                toast('Создано задач: '+res.created+' · пропущено: '+res.skipped);
+                dialog[0].close();loadConcerts();window.renderCalendar?.();
+                document.dispatchEvent(new CustomEvent('rider:content-changed'));
+            }).fail((xhr,status,message)=>{
+                feedback.text(xhr?.responseJSON?.error || (status==='applicationerror'?message:'Не удалось сохранить задачи. Повторите попытку.'));
+            }).always(()=>{busy=false;dialog.find('button,input').prop('disabled',false);});
+        }));
+}

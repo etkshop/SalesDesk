@@ -46,6 +46,46 @@ class Content {
         return $this->db->fetchAll($sql . " ORDER BY id ASC", $params);
     }
 
+    public function forConcert(int $id): array {
+        return $this->db->fetchAll("SELECT content.*, concerts.name AS concert_name,
+            concerts.date AS concert_date, concerts.time AS concert_time
+            FROM content JOIN concerts ON concerts.id = content.concert_id
+            WHERE content.concert_id = ? ORDER BY content.date, content.time, content.id", [$id]);
+    }
+
+    // Same concert and unchanged task topic: preserve existing tasks, including edited dates/status.
+    public function createConcertTasks(int $id, array $kinds, string $platform): array {
+        $labels = ['announcement'=>['Анонс',-3], 'reminder'=>['Напоминание',0], 'report'=>['Фотоотчёт',1]];
+        if (!$kinds || array_diff($kinds, array_keys($labels))) {
+            throw new InvalidArgumentException('Выберите типовые задачи');
+        }
+        $pdo = $this->db->getPdo();
+        $pdo->beginTransaction();
+        try {
+            $concert = $this->db->fetchOne("SELECT id,name,date,status FROM concerts WHERE id=? FOR UPDATE", [$id]);
+            if (!$concert || (int)$concert['status'] !== 1) {
+                throw new InvalidArgumentException('Подтвердите концерт перед созданием типовых задач');
+            }
+            $created = 0; $skipped = 0;
+            foreach (array_unique($kinds) as $kind) {
+                [$label,$offset] = $labels[$kind];
+                $topic = $label . ': ' . $concert['name'];
+                if ($this->db->fetchOne("SELECT id FROM content WHERE concert_id=? AND topic=? LIMIT 1", [$id,$topic])) {
+                    $skipped++;
+                    continue;
+                }
+                $date = (new DateTimeImmutable($concert['date']))->modify(sprintf('%+d days',$offset))->format('Y-m-d');
+                $this->add(['date'=>$date,'platform'=>$platform,'topic'=>$topic,'type'=>'пост','concert_id'=>$id,'stage'=>'planned']);
+                $created++;
+            }
+            $pdo->commit();
+            return ['created'=>$created,'skipped'=>$skipped];
+        } catch (Throwable $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            throw $e;
+        }
+    }
+
     public function add(array $data): int {
         $this->db->query(
             "INSERT INTO content (date, time, platform, topic, type, idea, stage, publication_text, materials, checklist, concert_id, is_done) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
