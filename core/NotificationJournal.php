@@ -3,9 +3,10 @@ require_once __DIR__.'/VK.php';
 final class NotificationJournal {
     // All reminder calls must hold the shared cron lock. Immediate events have no event key.
     public static function canRetry(array $row): bool {
+        if ($row['status']==='pending' && (int)$row['attempts']===0) return true;
         return $row['status'] === 'failed' && (int)$row['attempts'] < 3 &&
             (in_array((int)$row['transport_code'],[5,6,7],true) ||
-                ((int)$row['http_code']===200 && in_array((int)$row['vk_error'],[6,9,10,29],true)));
+                ((int)$row['http_code']===200 && in_array((int)$row['vk_error'],[6,9,29],true)));
     }
     public static function deliver(string $message, string $kind, ?int $entityId=null, ?string $eventKey=null, ?int $randomId=null): string {
         if (!VK_NOTIFY_ENABLED) return 'disabled';

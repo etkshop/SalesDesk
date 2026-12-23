@@ -337,7 +337,7 @@ $router->add('update_concert', function() use ($concert, $validateConcert) {
     foreach (['fee'=>'💰 Гонорар', 'contacts'=>'📞 Контакты', 'comment'=>'📝 Комментарий'] as $field=>$label) {
         if (!empty($_POST[$field])) $message .= $label . ': ' . $esc($_POST[$field]) . "\n";
     }
-    try { Notifier::send($message); }
+    try { Notifier::send($message,'concert_updated',$id); }
     catch (Throwable $e) { error_log('[update_concert] Notification error: '.$e->getMessage()); }
 });
 
@@ -422,7 +422,7 @@ $router->add('add_idea', function() use ($idea) {
     $id=$idea->add($_POST);
     echo json_encode(['success'=>true,'id'=>$id]);
     if (function_exists('fastcgi_finish_request')) fastcgi_finish_request();
-    Notifier::send('Новая идея: '.htmlspecialchars($_POST['title'], ENT_QUOTES, 'UTF-8')); 
+    Notifier::send('Новая идея: '.htmlspecialchars($_POST['title'], ENT_QUOTES, 'UTF-8'),'idea_added',$id); 
 });
 $router->add('edit_idea', function() use ($idea) {
     $idea->update((int)$_POST['id'], $_POST);

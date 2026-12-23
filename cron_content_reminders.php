@@ -13,7 +13,7 @@ $db=Database::getInstance();
 $lock='raider_content_'.substr(hash('sha256',DB_NAME),0,32);
 if ((int)($db->fetchOne('SELECT GET_LOCK(?, 0) AS acquired',[$lock])['acquired'] ?? 0)!==1) { echo "Already running\n"; exit; }
 $failed=false;
-$counts=['accepted'=>0,'failed'=>0,'uncertain'=>0,'sending'=>0,'skipped'=>0,'candidates'=>0];
+$counts=['accepted'=>0,'failed'=>0,'uncertain'=>0,'sending'=>0,'skipped'=>0,'legacy_uncertain'=>0,'candidates'=>0];
 function reminderText(string $kind,array $item,string $date,int $days): string {
     $when=$days===0?'Сегодня':($days===1?'Завтра':'Через '.$days.' дня');
     $msg="🔔 ".($kind==='content'?'Напоминание о контенте':'Напоминание о концерте')."\n".$when." — ".date('d.m.Y',strtotime($date));
@@ -44,16 +44,38 @@ try {
                     $legacy=$kind==='content'?$db->fetchOne('SELECT random_id,sent_at FROM content_reminders WHERE task_id=? AND due_date=? AND days_before=?',[$id,$date,$days]):null;
                     if ($legacy && $legacy['sent_at']) { $counts['skipped']++; continue; }
                     $row=$db->fetchOne('SELECT status,attempts,http_code,vk_error,transport_code FROM notification_delivery WHERE event_key=?',[$key]);
-                    if ($row && !NotificationJournal::canRetry($row)) { $counts['skipped']++; continue; }
+                    if ($row && !NotificationJournal::canRetry($row)) {
+                        // Repair the compatibility marker if VK accepted a previous attempt.
+                        if (!$dryRun && $kind==='content' && $row['status']==='accepted') {
+                            $db->query('UPDATE content_reminders SET sent_at=COALESCE(sent_at,NOW()) WHERE task_id=? AND due_date=? AND days_before=?',[$id,$date,$days]);
+                        }
+                        $counts['skipped']++; continue;
+                    }
                     // Do not automatically retry pre-upgrade ambiguous deliveries.
-                    if (!$row && $legacy && !$legacy['sent_at']) { $counts['skipped']++; continue; }
+                    if (!$row && $legacy && !$legacy['sent_at']) { $counts['legacy_uncertain']++; continue; }
                     $active=$kind==='content'
                         ? $db->fetchOne("SELECT id FROM content WHERE id=? AND date=? AND is_done=0 AND (stage IS NULL OR stage<>'published')",[$id,$date])
                         : $db->fetchOne("SELECT id FROM concerts WHERE id=? AND date=? AND status=1",[$id,$date]);
                     if (!$active) { $counts['skipped']++; continue; }
                     $counts['candidates']++;
                     if ($dryRun) continue;
-                    $status=NotificationJournal::deliver(reminderText($kind,$item,$date,$days),$kind.'_reminder',$id,$key);
+                    $randomId=$legacy?(int)$legacy['random_id']:null;
+                    if ($kind==='content' && !$legacy && !$row) {
+                        // Record the old-format marker before sending, preserving historical compatibility.
+                        // Both claims are transactional; no network request until they are durable.
+                        $randomId=random_int(1,2147483647);
+                        $pdo=$db->getPdo();
+                        $pdo->beginTransaction();
+                        try {
+                            $db->query('INSERT INTO content_reminders (task_id,due_date,days_before,random_id) VALUES (?,?,?,?)',[$id,$date,$days,$randomId]);
+                            $db->query("INSERT INTO notification_delivery (event_key,kind,entity_id,random_id,status,attempts) VALUES (?,?,?,?,'pending',0)",[$key,'content_reminder',$id,$randomId]);
+                            $pdo->commit();
+                        } catch (Throwable $e) { if($pdo->inTransaction())$pdo->rollBack(); throw $e; }
+                    }
+                    $status=NotificationJournal::deliver(reminderText($kind,$item,$date,$days),$kind.'_reminder',$id,$key,$randomId);
+                    if ($kind==='content' && $status==='accepted') {
+                        $db->query('UPDATE content_reminders SET sent_at=COALESCE(sent_at,NOW()) WHERE task_id=? AND due_date=? AND days_before=?',[$id,$date,$days]);
+                    }
                     if (isset($counts[$status])) $counts[$status]++;
                     if ($status!=='accepted') { $failed=true; error_log('[Reminders] '.$key.' '.$status); }
                 } catch (Throwable $e) { $failed=true; error_log('[Reminders] candidate error: '.get_class($e)); }
