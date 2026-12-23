@@ -1,4 +1,5 @@
-import { cueText, renderCue, openCue, initCue } from './cue.js?v=3.0.3';
+import { saveForm } from './dialogs.js?v=3.0.7';
+import { cueText, renderCue, openCue, initCue } from './cue.js?v=3.0.7';
 // public/modules/songs.js
 import { apiPost, escapeHtml, nl2br, bpmClass, MOOD_CLASS_MAP, ZONE_LABELS } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
@@ -54,8 +55,7 @@ function createRow(song) {
         $('#lyrics-form').off('submit').on('submit', function (e) {
             e.preventDefault();
             const lyrics = $('#lyrics-text').val();
-            const btn = $(this).find('[type=submit]').prop('disabled', true);
-            apiPost({ action: 'edit_lyrics', id: song.id, lyrics }).done(() => { song.lyrics = lyrics; lyricsButton.text(lyrics.trim() ? 'Текст добавлен · Изменить' : '+ Добавить текст'); saveToOfflineCache({ songs: allSongsData }); $('#lyricsModal').hide(); }).always(() => btn.prop('disabled', false));
+            saveForm('lyrics-form', { action: 'edit_lyrics', id: song.id, lyrics }).done(() => { song.lyrics = lyrics; lyricsButton.text(lyrics.trim() ? 'Текст добавлен · Изменить' : '+ Добавить текст'); saveToOfflineCache({ songs: allSongsData }); $('#lyricsModal').hide(); });
         });
     });
     body.append($('<small>').text('Текст песни'), lyricsButton);
@@ -165,7 +165,6 @@ function openQuickChords(song, repaint) {
 export function initSongs() {
     $('#ready-filter').on('change', applyFilters);
     initCue();
-    $('#lyrics-close').on('click', () => $('#lyricsModal').hide());
     $('[data-lyrics-tag]').on('click', function () { const t = document.getElementById('lyrics-text'); t.setRangeText('\n[' + this.dataset.lyricsTag + ']\n', t.selectionStart, t.selectionEnd, 'end'); t.focus(); });
     $('#quick-chords-form').on('submit', function (e) {
         e.preventDefault();
@@ -173,10 +172,8 @@ export function initSongs() {
             return;
         const { song, repaint } = quickChordsTarget;
         const chords = $('#quick-chords').val();
-        const btn = $(this).find('button[type=submit]');
         quickChordsBusy = true;
-        btn.prop('disabled', true);
-        apiPost({ action: 'edit_chords', id: song.id, chords }).done(res => {
+        saveForm('quick-chords-form', { action: 'edit_chords', id: song.id, chords }).done(res => {
             if (!res.success) {
                 alert(res.error || 'Не удалось сохранить аккорды');
                 return;
@@ -187,7 +184,7 @@ export function initSongs() {
             if (current)
                 current.chords = chords;
             $('#chordsModal').hide();
-        }).always(() => { quickChordsBusy = false; btn.prop('disabled', false); });
+        }).always(() => { quickChordsBusy = false; });
     });
     $(document).on("click", "[data-zone-filter]", function () { zoneFilter = $(this).attr("data-zone-filter"); $(this).addClass("active").siblings().removeClass("active"); applyFilters(); });
     // Фильтры
@@ -218,16 +215,12 @@ export function initSongs() {
         };
         if (id)
             data.id = id;
-        apiPost(data).done(res => { if (res.success) {
+        saveForm('song-form', data).done(res => { if (res.success) {
             $('#modal').hide();
             loadSongs();
         } });
     });
     // Закрытие модалки песни
-    $('.close, #modal').on('click', function (e) {
-        if ($(e.target).hasClass('close') || e.target.id === 'modal')
-            $('#modal').hide();
-    });
     // Экспорт функций для других модулей
     window.loadSongs = loadSongs;
     window.allSongsData = () => allSongsData;

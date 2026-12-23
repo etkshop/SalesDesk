@@ -7,7 +7,7 @@ require_once CORE_PATH.'/Migrations.php';
 Migrations::run();
 header('Cache-Control: no-store, private');
 /* index.php — Точка входа. Подключает стили, jQuery, SortableJS и модули. */
-$scriptVersion = '3.0.6';
+$scriptVersion = '3.0.7';
 ?>
 <!DOCTYPE html>
 <html lang="ru">
@@ -362,6 +362,7 @@ $scriptVersion = '3.0.6';
 <script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
 
 <!-- Модули приложения -->
+<div id="rider-toast" role="status" aria-live="polite" aria-atomic="true"></div>
 <div id="startup-error" hidden style="position:fixed;inset:0;z-index:99999;background:#fff;color:#192338;padding:32px;font:16px system-ui">Не удалось запустить приложение. Проверьте соединение.<p><a href="/index.php">Повторить загрузку</a> · <a href="/login.php">Вход</a></p></div>
 <script type="module">
 import('./public/app.js?v=<?= $scriptVersion ?>').catch(function() { document.getElementById('startup-error').hidden = false; });

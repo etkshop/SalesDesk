@@ -1404,3 +1404,9 @@ body{--app-width:1200px;--app-gutter:16px;max-width:calc(var(--app-width) + 2 * 
 /* 3.0.4 — download a plain PDF setlist without widening the card. */
 #screen-setlists .header-actions > .btn-download-setlist {grid-column:1 / -1;grid-row:3;width:100%!important;margin:0;}
 .btn-download-setlist:disabled {opacity:.65;cursor:wait;}
+
+/* 3.0.7 — dialog feedback and accessible close controls */
+.dialog-header [data-dialog-close]{border:0;background:transparent;min-width:44px;min-height:44px;font-size:26px;line-height:1;color:var(--c-text);padding:4px;box-shadow:none}
+#rider-toast{position:fixed;z-index:20000;bottom:max(90px,calc(env(safe-area-inset-bottom) + 70px));left:50%;transform:translateX(-50%);width:max-content;max-width:min(90vw,540px);padding:12px 16px;border-radius:12px;background:#1f4336;color:#fff;box-shadow:0 6px 24px #0004;overflow-wrap:anywhere;opacity:0;pointer-events:none;transition:opacity .15s}
+#rider-toast.visible{opacity:1}#rider-toast.error{background:#842e38}body.dialog-open #rider-toast{bottom:auto;top:calc(var(--dialog-top,0px) + 12px)}
+@media(prefers-reduced-motion:reduce){#rider-toast{transition:none}}

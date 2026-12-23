@@ -26,9 +26,9 @@ export function initPullToRefresh() {
         return null;
     };
     document.addEventListener('touchstart', e => {
-        if (document.body.classList.contains("stage-active") || isRefreshing || !isAtTop())
+        if (document.body.classList.contains("stage-active") || document.body.classList.contains("dialog-open") || document.querySelector('dialog[open]') || isRefreshing || !isAtTop())
             return;
-        startY = e.touches[0].clientY;
+        startY = currentY = e.touches[0].clientY;
         isPulling = true;
     }, { passive: true });
     document.addEventListener('touchmove', e => {

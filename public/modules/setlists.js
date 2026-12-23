@@ -1,3 +1,4 @@
+import { saveForm, registerDialogSnapshot, resetDialogBaseline } from './dialogs.js?v=3.0.7';
 import { cueText, renderCue } from './cue.js?v=3.0.3';
 // public/modules/setlists.js
 import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
@@ -145,10 +146,17 @@ function fillConcertSelect(data) {
     const select = $('#concert-base-setlist');
     if (!select.length)
         return;
+    const selected = select.val();
+    const selectedLabel = select.find('option:selected').text();
     select.empty();
     select.append('<option value="">— Без сетлиста —</option>');
     (data || allSetlistsTemplates).forEach(s => select.append($('<option>').val(s.id).text(s.name + ' (' + s.song_count + ' песен)')));
     select.append('<option value="__new__">+ Создать новый сетлист…</option>');
+    if (selected && selected !== '__new__') {
+        if (!select.find('option').toArray().some(o => o.value === String(selected)))
+            select.append($('<option>').val(selected).text(selectedLabel || 'Текущий сетлист #' + selected));
+        select.val(selected);
+    }
 }
 function openTemplateModal(setlist = null, prefillName = '') {
     if (templateSaving) return;
@@ -176,6 +184,7 @@ function openTemplateModal(setlist = null, prefillName = '') {
             templateLoading = false;
             setTemplateBusy(false);
             renderTemplateBlocks();
+            resetDialogBaseline('setlistTemplateModal');
         }).fail(() => {
             if (generation === templateLoadGeneration)
                 $('#template-blocks-container').text('Не удалось загрузить состав. Закройте окно и попробуйте снова.');
@@ -231,10 +240,10 @@ function renderTemplateBlocks() {
     }
     currentTemplateSortable = new Sortable(container[0], {
         handle: '.template-block-header', animation: 150,
-        onEnd: () => reindexBlocks()
+        onMove: () => !templateSaving, onEnd: () => reindexBlocks()
     });
     container.find('.template-block-songs').each(function () {
-        new Sortable(this, { group: 'tpl-songs', draggable: '.block-song-item', animation: 150, onEnd: () => reindexBlocks() });
+        new Sortable(this, { group: 'tpl-songs', draggable: '.block-song-item', animation: 150, onMove: () => !templateSaving, onEnd: () => reindexBlocks() });
     });
 }
 function reindexBlocks() {
@@ -291,6 +300,8 @@ function renderSongPickerList() {
         wrapper.html('<p style="text-align:center;color:#888;padding:20px;">Ничего не найдено.</p>');
 }
 export function initSetlists() {
+    registerDialogSnapshot('setlistTemplateModal', () => [blockCount, currentTemplateSongs.map(({id,block}) => [id,block])]);
+    registerDialogSnapshot('editConcertSongsModal', () => [...pickerSelection].sort((a,b) => a-b));
     $('#add-block-btn').on('click', e => {
         e.preventDefault();
         e.stopPropagation();
@@ -309,27 +320,16 @@ export function initSetlists() {
         if (id)
             data.id = id;
         templateSaving = true;
-        setTemplateBusy(true);
-        const submit = $('#template-form button[type="submit"]').text('Сохранение…');
-        apiPost(data, true).done(res => {
+        saveForm('template-form', data).done(res => {
             if (res.success) {
                 $('#setlistTemplateModal').hide();
                 loadSetlistsTemplates();
             } else {
                 alert('Сервер не подтвердил сохранение. Введённые данные остались в форме.');
             }
-        }).fail((xhr, status, message) => {
-            const detail = xhr?.responseJSON?.error || (status === 'applicationerror' ? message : '');
-            alert((detail || 'Не удалось сохранить сетлист. Проверьте соединение и сессию.') + ' Введённые данные остались в форме.');
         }).always(() => {
             templateSaving = false;
-            setTemplateBusy(false);
-            submit.text('Сохранить');
         });
-    });
-    $('.close-template, #setlistTemplateModal').on('click', e => {
-        if ($(e.target).hasClass('close-template') || e.target.id === 'setlistTemplateModal')
-            $('#setlistTemplateModal').hide();
     });
     $('#save-edited-songs').on('click', function () {
         if (templateLoading || templateSaving) return;
@@ -338,10 +338,6 @@ export function initSetlists() {
         $('#editConcertSongsModal').hide();
     });
     $(document).on('input', '#song-picker-search', renderSongPickerList);
-    $('.close-edit-songs, #editConcertSongsModal').on('click', e => {
-        if ($(e.target).hasClass('close-edit-songs') || e.target.id === 'editConcertSongsModal')
-            $('#editConcertSongsModal').hide();
-    });
     window.loadSetlistsTemplates = loadSetlistsTemplates;
     window.openTemplateModal = openTemplateModal;
     window.allSetlistsTemplates = () => allSetlistsTemplates;

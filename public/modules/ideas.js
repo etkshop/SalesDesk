@@ -1,3 +1,4 @@
+import { saveForm } from './dialogs.js?v=3.0.7';
 // public/modules/ideas.js
 import { apiPost } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
@@ -117,21 +118,13 @@ export function initIdeas() {
         };
         if (id)
             data.id = id;
-        const btn = $('#idea-form button[type=submit]');
-        if (btn.prop('disabled'))
-            return;
-        btn.prop('disabled', true);
-        apiPost(data).done(res => { var _a; if (res.success) {
+        saveForm('idea-form', data).done(res => { var _a; if (res.success) {
             $('#ideaModal').hide();
             loadIdeas();
             (_a = window.renderCalendar) === null || _a === void 0 ? void 0 : _a.call(window);
-        } }).always(() => btn.prop('disabled', false));
+        } });
     });
     $('#idea-clear-date').on('click', () => $('#idea-date').val(''));
-    $('.close-idea, #ideaModal').on('click', e => {
-        if ($(e.target).hasClass('close-idea') || e.target.id === 'ideaModal')
-            $('#ideaModal').hide();
-    });
     $('#idea-status-filters').on('click', '.chip', function () {
         $('#idea-status-filters .chip').removeClass('active');
         $(this).addClass('active');

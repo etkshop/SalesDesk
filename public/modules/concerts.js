@@ -1,3 +1,4 @@
+import { saveForm, closeDialog } from './dialogs.js?v=3.0.7';
 // public/modules/concerts.js
 import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
 import { apiPost, formatDateRu } from './utils.js?v=3.0.3';
@@ -96,14 +97,12 @@ function renderConcerts(data, offline = false) {
 }
 function openConcertModal(concert = null, date = null) {
     $('#setlist-form')[0].reset();
+    fillConcertModal(concert);
+    if (!concert && date) $('#setlist-date').val(date);
     $('#setlistModal').css('display', 'flex');
-    const proceed = () => { fillConcertModal(concert); if (!concert && date)
-        $('#setlist-date').val(date); };
     if ((window.allSetlistsTemplates ? window.allSetlistsTemplates() : []).length === 0) {
-        apiPost({ action: 'list_templates' }).done(d => { window.allSetlistsTemplates = () => d; proceed(); });
+        window.loadSetlistsTemplates?.();
     }
-    else
-        proceed();
 }
 function fillConcertModal(concert) {
     const select = $('#concert-base-setlist').empty();
@@ -124,8 +123,11 @@ function fillConcertModal(concert) {
         $('#setlist-comment').val(concert.comment || '');
         $('#setlist-status').val(concert.status);
         $('#setlist-soundcheck-time').val(concert.soundcheck_time || '');
-        if (concert.setlist_id)
+        if (concert.setlist_id) {
+            if (!select.find('option').toArray().some(o => o.value === String(concert.setlist_id)))
+                select.append($('<option>').val(concert.setlist_id).text('Текущий сетлист #' + concert.setlist_id));
             select.val(concert.setlist_id);
+        }
         openBtn.toggle(!!concert.setlist_id).data('setlist-id', concert.setlist_id || null);
     }
     else {
@@ -193,7 +195,7 @@ export function initConcerts() {
         const setlistId = $(this).data('setlist-id');
         if (!setlistId)
             return;
-        $('#setlistModal').hide();
+        if (!closeDialog('setlistModal')) return;
         window.setPendingSetlistId(parseInt(setlistId));
         window.goToScreen('setlists');
     });
@@ -214,13 +216,9 @@ export function initConcerts() {
         };
         if (id)
             data.id = id;
-        apiPost(data).done(res => { if (!res.success)
+        saveForm('setlist-form', data).done(res => { if (!res.success)
             return; $('#setlistModal').hide(); loadConcerts(); if (!id && Number(data.status) === 1 && res.id)
             offerTasks(data, res.id); });
-    });
-    $('.close-setlist, #setlistModal').on('click', e => {
-        if ($(e.target).hasClass('close-setlist') || e.target.id === 'setlistModal')
-            $('#setlistModal').hide();
     });
     window.loadConcerts = loadConcerts;
     window.openConcertModal = openConcertModal;

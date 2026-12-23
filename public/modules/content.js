@@ -1,3 +1,4 @@
+import { saveForm } from './dialogs.js?v=3.0.7';
 // public/modules/content.js
 import { apiPost } from './utils.js?v=3.0.3';
 let calendarDate = new Date();
@@ -133,7 +134,7 @@ export function initContent() {
         };
         if (id)
             data.id = id;
-        apiPost(data).done(res => {
+        saveForm('content-form', data).done(res => {
             if (res.success) {
                 $('#contentModal').hide();
                 refreshContent();
@@ -141,10 +142,6 @@ export function initContent() {
             else
                 alert('Ошибка сохранения');
         });
-    });
-    $('.close-content, #contentModal').on('click', e => {
-        if ($(e.target).hasClass('close-content') || e.target.id === 'contentModal')
-            $('#contentModal').hide();
     });
     window.renderCalendar = refreshContent;
     window.loadAllPendingTasks = refreshContent;

@@ -1,3 +1,4 @@
+import { saveForm } from './dialogs.js?v=3.0.7';
 import { apiPost } from './utils.js?v=3.0.3';
 const groups = {
     'Быстрые': ['Перед', 'После', 'В начале', 'В конце', 'Вместо', 'Без', 'Вступление', 'Куплет', 'Припев', 'Пауза', 'Стоп', 'Сбивка', '1 такт', '4 такта', '×2', '—'],
@@ -53,8 +54,8 @@ export function initCue() {
     $('#cue-edit').on('click', () => showPreview(false));
     $('#cue-preview').on('click', () => showPreview(true));
     $('#cue-form').on('submit', function (e) { e.preventDefault(); if (busy || !target)
-        return; const { song, repaint } = target; const cue = field().value; const btn = $(this).find('[type=submit]'); busy = true; btn.prop('disabled', true); apiPost({ action: 'edit_cue', id: song.id, cue }).done(res => { if (!res.success) {
+        return; const { song, repaint } = target; const cue = field().value; busy = true; saveForm('cue-form', { action: 'edit_cue', id: song.id, cue }).done(res => { if (!res.success) {
         alert(res.error || 'Не удалось сохранить шпаргалку');
         return;
-    } song.cue = cue; repaint(); $('#cueModal').hide(); }).always(() => { busy = false; btn.prop('disabled', false); }); });
+    } song.cue = cue; repaint(); $('#cueModal').hide(); }).always(() => { busy = false; }); });
 }
