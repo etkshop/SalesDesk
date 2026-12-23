@@ -11,6 +11,7 @@ let currentTemplateSortable = null;
 let currentActiveBlock = 1;
 let blockCount = 1;
 let pickerSelection = new Set();
+let pickerSongs = [], pickerLoading = false, pickerFailed = false, pickerEpoch = 0;
 let templateLoadGeneration = 0;
 let templateLoading = false;
 let templateSaving = false;
@@ -277,17 +278,38 @@ function openSongPickerModal(title) {
     $('#song-picker-title').text(title);
     $('#edit-concert-songs-list').empty();
     $('#editConcertSongsModal').css('display', 'flex');
+    const epoch=++pickerEpoch;
+    pickerSongs=window.allSongsData?.() || [];
+    pickerLoading=pickerSongs.length===0 && navigator.onLine;
+    pickerFailed=!pickerSongs.length && !navigator.onLine;
     renderSongPickerList();
+    if(pickerLoading) {
+        const request=window.loadSongs?.();
+        if(!request){pickerLoading=false;pickerFailed=true;renderSongPickerList();return;}
+        request.done(rows=>{
+            if(epoch!==pickerEpoch || !$('#editConcertSongsModal').is(':visible'))return;
+            pickerLoading=false;
+            pickerFailed=!Array.isArray(rows);
+            pickerSongs=Array.isArray(rows)?rows:[];
+            renderSongPickerList();
+        }).fail(()=>{
+            if(epoch!==pickerEpoch || !$('#editConcertSongsModal').is(':visible'))return;
+            pickerLoading=false;pickerFailed=true;renderSongPickerList();
+        });
+    }
 }
 function renderSongPickerList() {
     const wrapper = $('#edit-concert-songs-list').empty();
     updatePickerCount();
+    $('#save-edited-songs').prop('disabled',pickerLoading || pickerFailed);
+    if(pickerLoading){wrapper.text('Загрузка репертуара…');return;}
+    if(pickerFailed){wrapper.text('Не удалось загрузить репертуар. Закройте окно и повторите попытку.');return;}
     const q = $('#song-picker-search').val().trim().toLowerCase();
     const matches = song => !q || (song.name || '').toLowerCase().includes(q) || (song.author || '').toLowerCase().includes(q);
     const zoneLabels = { green: ' Точняки', orange: ' Не точняки', red: ' Новые' };
     let anyVisible = false;
     ['green', 'orange', 'red'].forEach(zone => {
-        const zoneSongs = (window.allSongsData ? window.allSongsData() : []).filter(s => s.zone === zone && matches(s));
+        const zoneSongs = pickerSongs.filter(s => s.zone === zone && matches(s));
         if (zoneSongs.length === 0)
             return;
         anyVisible = true;
@@ -347,8 +369,9 @@ export function initSetlists() {
         });
     });
     $('#save-edited-songs').on('click', function () {
-        if (templateLoading || templateSaving) return;
+        if (templateLoading || templateSaving || pickerLoading || pickerFailed) return;
         currentTemplateSongs = applyBlockSelection(currentTemplateSongs, currentActiveBlock, pickerSelection);
+        currentTemplateSongs.forEach(item=>{if(!item.song)item.song=pickerSongs.find(s=>Number(s.id)===item.id);});
         renderTemplateBlocks();
         $('#editConcertSongsModal').hide();
     });

@@ -269,6 +269,9 @@ $validateConcert = static function (array $data): ?string {
         $value = $data[$field] ?? '';
         if (!is_string($value) || ($value !== '' && !preg_match('/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/D',$value))) return 'Некорректное время концерта';
     }
+    foreach (['fee','contacts','comment'] as $field) {
+        if (isset($data[$field]) && !is_string($data[$field])) return 'Некорректные данные концерта';
+    }
     if (!in_array($data['status'] ?? '0',['0','1',0,1],true)) return 'Некорректный статус концерта';
     $template = $data['template_id'] ?? '';
     if ($template !== '' && $template !== null) {

@@ -1,10 +1,10 @@
-import { saveForm, closeDialog, toast } from './dialogs.js?v=3.0.7';
+import { saveForm, toast } from './dialogs.js?v=3.0.7';
 // public/modules/concerts.js
 import { createSetlistDownloadButton } from './setlist-pdf.js?v=3.0.5';
 import { apiPost, formatDateRu } from './utils.js?v=3.0.3';
 import { saveToOfflineCache, loadFromOfflineCache } from './offline.js?v=3.0.3';
 let concertPeriod = "future", concertData = [], concertLoad = 0;
-let concertEditorGeneration = 0, selectedSetlist = '';
+let concertEditorGeneration = 0, selectedSetlist = '', originalConcertStatus = 0;
 let taskDialog = null;
 const taskTypes = [['announcement','Анонс',-3],['reminder','Напоминание',0],['report','Фотоотчёт',1]];
 function taskDate(date, offset) {
@@ -113,6 +113,7 @@ function renderConcerts(data, offline = false) {
 }
 function openConcertModal(concert = null, date = null) {
     concertEditorGeneration++;
+    originalConcertStatus=Number(concert?.status || 0);
     $('#setlist-form')[0].reset();
     fillConcertModal(concert);
     updateSetlistLink($('#concert-base-setlist').val());
@@ -224,7 +225,7 @@ export function initConcerts() {
     $('#setlist-form').on('submit', e => {
         e.preventDefault();
         const id = $('#setlist-id').val();
-        const old = concertData.find(x=>String(x.id)===String(id));
+        const originalStatus = originalConcertStatus;
         const data = {
             action: id ? 'update_concert' : 'add_concert',
             name: $('#setlist-name').val(),
@@ -241,7 +242,7 @@ export function initConcerts() {
             data.id = id;
         saveForm('setlist-form', data).done(res => { if (!res.success)
             return; $('#setlistModal').hide(); loadConcerts();
-            if (Number(data.status)===1 && (!id || (old && Number(old.status)!==1))) offerTasks({...data,id:res.id || id}); });
+            if (Number(data.status)===1 && (!id || originalStatus!==1)) offerTasks({...data,id:res.id || id}); });
     });
     window.loadConcerts = loadConcerts;
     window.openConcertModal = openConcertModal;
@@ -301,7 +302,7 @@ function offerTasks(concert) {
             apiPost({action:'create_concert_tasks',concert_id:concert.id,kinds:JSON.stringify(kinds),platform},true).done(res=>{
                 feedback.text('Создано: '+res.created+' · уже было: '+res.skipped);
                 toast('Создано задач: '+res.created+' · пропущено: '+res.skipped);
-                dialog[0].close();loadConcerts();window.renderCalendar?.();
+                dialog[0].close();window.renderCalendar?.();
                 document.dispatchEvent(new CustomEvent('rider:content-changed'));
             }).fail((xhr,status,message)=>{
                 feedback.text(xhr?.responseJSON?.error || (status==='applicationerror'?message:'Не удалось сохранить задачи. Повторите попытку.'));
